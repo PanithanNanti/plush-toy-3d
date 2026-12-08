@@ -39,7 +39,7 @@ button[aria-pressed=true]{background:var(--acc);color:#fff}
 <div id="load">กำลังโหลดตุ๊กตา…</div>
 <div id="stage" aria-label="ตุ๊กตา 3 มิติ ลากเพื่อหมุน แตะที่ตัวเพื่อบีบ"></div>
 <div class="chip" id="title">Toy</div>
-<div class="hint">ลากเพื่อหมุน · แตะที่ตัวเพื่อบีบ · ซูมได้</div>
+<div class="hint" id="hint">ลากเพื่อหมุน · แตะที่ตัวเพื่อบีบ · ซูมได้</div>
 <div class="dock">
   <div class="grp"><span>วัสดุ</span><div class="row" id="mat">
     <button data-m="plush" aria-pressed="true">ผ้านุ่ม</button><button data-m="jelly" aria-pressed="false">วุ้นใส</button><button data-m="wire" aria-pressed="false">โครง</button></div></div>
@@ -134,6 +134,7 @@ new GLTFLoader().parse(bytes, '', g => {
   cam.position.copy(aim).add(new THREE.Vector3(0.62, 0.22, 0.68));
   controls.target.copy(aim); fit();
   if (SPEC.tail_chain) tailSetup();
+  faceSetup();
   document.getElementById('load').remove();
   resize(); requestAnimationFrame(tick);
 }, e => { document.getElementById('load').textContent = 'โหลดโมเดลไม่ได้: ' + e.message; });
@@ -156,7 +157,7 @@ const soft = Math.min(1, Math.max(0, phys.squish ?? 0.5));
 const K = 160 - 90 * soft, D = 7, G = 9.81;
 const hopTo = h => { vy = Math.sqrt(2 * G * h); air = true; };
 document.getElementById('drop').onclick = () => hopTo((phys.drop_height || 0.45) * 1.6);
-const poke = () => { vs += 2.2 + 2 * soft; if (!air) hopTo(0.06); };
+const poke = () => { vs += 2.2 + 2 * soft; if (!air) hopTo(0.06); blink(0.45); };   // squeezed: a happy squint
 document.getElementById('poke').onclick = poke;
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
 renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
@@ -165,8 +166,9 @@ renderer.domElement.addEventListener('pointerup', e => {
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
   ray.setFromCamera(ptr, cam);
-  const hit = ray.intersectObjects(bodies, false)[0];
-  if (hit && TL && hit.point.clone().sub(TL.P0[TL.N - 1].clone().applyMatrix4(hit.object.matrixWorld)).length() < 0.35 * size) tailFlick(4);
+  const hit = ray.intersectObjects([...bodies, ...others], true)[0];
+  if (hit && faceTap(hit.point)) {}
+  else if (hit && TL && hit.point.clone().sub(TL.P0[TL.N - 1].clone().applyMatrix4(bodies[0].matrixWorld)).length() < 0.35 * size) tailFlick(4);
   else if (hit) poke();
 });
 
@@ -274,6 +276,224 @@ function tailApply() {
   }
 }
 
+// ---- face: springy ears, whiskers that boing, open eyes that blink. All three read their rest shape from the
+// GLB once and are driven by how their roots move in the world (drop, landing, squash, sway), like the tail.
+const smooth = (e0, e1, x) => { const u = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
+const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function rootAcc(st, p0, o, dt, cap) {   // acceleration of a rest point in the world, in the mesh's own frame
+  const w = p0.clone().applyMatrix4(o.matrixWorld); st.hist.push(w); if (st.hist.length > 3) st.hist.shift();
+  const a = new THREE.Vector3(); if (st.hist.length < 3 || dt <= 0) return a;
+  a.copy(st.hist[2]).addScaledVector(st.hist[1], -2).add(st.hist[0]).divideScalar(dt * dt);
+  const m = Math.min(a.length(), cap); _m.copy(o.matrixWorld).invert(); a.transformDirection(_m);
+  return a.multiplyScalar(m);
+}
+function baseV(D, i, out) {   // the rest pose, plus what bend() did this frame (it rewrites x and the swing axis only)
+  const a = D.o.geometry.attributes.position.array, p = D.p0;
+  out.set(p[i], p[i + 1], p[i + 2]); if (swimming) { out.x = a[i]; out.setComponent(J, a[i + J]); }
+  return out;
+}
+
+let EARS = [], WHISK = [], EYES = null;
+function earsSetup() {
+  const o = bodies[0], D = deform.find(d => d.o === o), E = SPEC.ears_physics || {};
+  for (const e of SPEC.ears) {
+    const tip = V3(e.tip), base = V3(e.base), r = tip.clone().sub(base), len = r.length(), ax = r.clone().normalize();
+    const e1 = new THREE.Vector3().crossVectors(ax, Math.abs(ax.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1)).normalize();
+    const e2 = new THREE.Vector3().crossVectors(ax, e1), list = [], R = e.radius, v = new THREE.Vector3();
+    for (let i = 0; i < D.p0.length; i += 3) {
+      v.set(D.p0[i], D.p0[i + 1], D.p0[i + 2]).sub(base); const t = v.dot(ax) / len; if (t < -0.05 || t > 1.15) continue;
+      // the weight follows the height up the ear only, so its front and back shells turn together (no shearing);
+      // the radius test just keeps the head out, with a soft edge far outside the ear
+      const rad = v.addScaledVector(ax, -t * len).length(), rmax = R * (1.6 - 0.7 * Math.min(1, Math.max(0, t)));
+      if (rad > rmax) continue;
+      const w = smooth(-0.05, 1, t) * smooth(rmax, rmax * 0.85, rad); if (w > 0.002) list.push(i, w);
+    }
+    EARS.push({o, D, tip, base, len, e1, e2, list, th: [0, 0], om: [0, 0], hist: [],
+               k: E.k ?? 90, c: E.damping ?? 5, gain: E.gain ?? 0.35, max: (E.max_deg ?? 35) * Math.PI / 180, next: 2 + Math.random() * 5});
+  }
+}
+function earFlick(ear, s) { ear.om[0] += s * (Math.random() < 0.5 ? 1 : -1); ear.om[1] += s * 0.6 * (Math.random() - 0.5); }
+function earsStep(dt) {
+  const a = new THREE.Vector3(), al = new THREE.Vector3();
+  for (const E of EARS) {
+    a.copy(rootAcc(E, E.tip, E.o, dt, 60)).multiplyScalar(-E.gain);
+    al.crossVectors(E.tip.clone().sub(E.base), a).divideScalar(E.len * E.len);     // the push on the tip, as a turn about the base
+    const f = [al.dot(E.e1), al.dot(E.e2)];
+    if (!calm && t > E.next) { earFlick(E, 5 + 3 * Math.random()); E.next = t + 4 + Math.random() * 6; }   // a cat's ear twitch
+    const n = 4, h = dt / n;
+    for (let s = 0; s < n; s++) for (let k = 0; k < 2; k++) {
+      E.om[k] += (f[k] - E.k * E.th[k] - E.c * E.om[k]) * h; E.th[k] = Math.max(-E.max, Math.min(E.max, E.th[k] + E.om[k] * h));
+    }
+  }
+}
+function earsApply() {
+  const rv = new THREE.Vector3(), q = new THREE.Quaternion(), V = new THREE.Vector3(), N = new THREE.Vector3();
+  for (const E of EARS) {
+    rv.copy(E.e1).multiplyScalar(E.th[0]).addScaledVector(E.e2, E.th[1]); const ang = rv.length(); if (ang > 1e-6) rv.divideScalar(ang);
+    const pos = E.o.geometry.attributes.position, nor = E.o.geometry.attributes.normal, a = pos.array;
+    for (let k = 0; k < E.list.length; k += 2) {
+      const i = E.list[k], w = E.list[k + 1]; q.setFromAxisAngle(rv, ang * w);
+      baseV(E.D, i, V).sub(E.base).applyQuaternion(q).add(E.base); a[i] = V.x; a[i + 1] = V.y; a[i + 2] = V.z;
+      if (nor && E.D.n0) { N.set(E.D.n0[i], E.D.n0[i + 1], E.D.n0[i + 2]).applyQuaternion(q); nor.array[i] = N.x; nor.array[i + 1] = N.y; nor.array[i + 2] = N.z; }
+    }
+    pos.needsUpdate = true; if (nor) nor.needsUpdate = true;
+  }
+}
+
+function whiskersSetup() {
+  const W = SPEC.whiskers_physics || {}, bodyP = deform.find(d => d.o === bodies[0]).p0;
+  for (const o of others) {
+    if (o.material !== mats.Whisker) continue;
+    const D = deform.find(d => d.o === o), p = D.p0, nv = p.length / 3, idx = o.geometry.index;
+    const par = Int32Array.from({length: nv}, (_, i) => i), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+    if (idx) for (let k = 0; k < idx.count; k += 3) { const x = find(idx.getX(k)); par[find(idx.getX(k + 1))] = x; par[find(idx.getX(k + 2))] = x; }
+    const groups = new Map(); for (let i = 0; i < nv; i++) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(i); }
+    const P = i => new THREE.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+    const nearBody = q => { let best = 1e9; for (let j = 0; j < bodyP.length; j += 9) { const dx = bodyP[j] - q.x, dy = bodyP[j + 1] - q.y, dz = bodyP[j + 2] - q.z; best = Math.min(best, dx * dx + dy * dy + dz * dz); } return best; };
+    for (const g of groups.values()) {
+      if (g.length < 6) continue;
+      const c = g.reduce((s, i) => s.add(P(i)), new THREE.Vector3()).divideScalar(g.length);
+      let A = g[0]; for (const i of g) if (P(i).distanceTo(c) > P(A).distanceTo(c)) A = i;
+      let B = g[0]; for (const i of g) if (P(i).distanceTo(P(A)) > P(B).distanceTo(P(A))) B = i;
+      let root = P(A), tip = P(B); if (nearBody(tip) < nearBody(root)) [root, tip] = [tip, root];   // the root is sunk in the cheek
+      const ax = tip.clone().sub(root), len = ax.length(); ax.normalize();
+      const list = []; for (const i of g) { const s = Math.max(0, Math.min(1, P(i).sub(root).dot(ax) / len)); list.push(i * 3, s * s * (3 - s) / 2); }  // cantilever shape
+      WHISK.push({o, D, root, ax, len, list, d: new THREE.Vector3(), v: new THREE.Vector3(), hist: [],
+                  k: W.k ?? 320, c: W.damping ?? 3, gain: W.gain ?? 0.15});
+    }
+  }
+}
+function whiskerBoing(s) { for (const w of WHISK) w.v.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).projectOnPlane(w.ax).setLength(s * (0.7 + 0.6 * Math.random()))); }
+function whiskersStep(dt) {
+  const f = new THREE.Vector3();
+  for (const w of WHISK) {
+    const acc = rootAcc(w, w.root, w.o, dt, 60).multiplyScalar(-w.gain).projectOnPlane(w.ax);
+    const n = 6, h = dt / n;
+    for (let s = 0; s < n; s++) {
+      f.copy(acc).addScaledVector(w.d, -w.k).addScaledVector(w.v, -w.c); w.v.addScaledVector(f, h); w.d.addScaledVector(w.v, h);
+      if (w.d.length() > 0.35 * w.len) { w.d.setLength(0.35 * w.len); w.v.multiplyScalar(0.5); }
+    }
+  }
+}
+function whiskersApply() {
+  const touched = new Set(), b = new THREE.Vector3();
+  for (const w of WHISK) {
+    const a = w.o.geometry.attributes.position.array;
+    for (let k = 0; k < w.list.length; k += 2) { const i = w.list[k], sh = w.list[k + 1]; baseV(w.D, i, b);
+      a[i] = b.x + w.d.x * sh; a[i + 1] = b.y + w.d.y * sh; a[i + 2] = b.z + w.d.z * sh; }
+    touched.add(w.o);
+  }
+  for (const o of touched) { o.geometry.attributes.position.needsUpdate = true; o.geometry.computeBoundingSphere(); }
+}
+
+function eyesSetup() {
+  const B = SPEC.blink || {}, host = bodies[0];
+  const eyeMat = new THREE.MeshPhysicalMaterial({color: col(C.eye || '#1a1614'), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03});
+  const shine = new THREE.MeshBasicMaterial({color: 0xffffff});
+  EYES = {lids: [], lines: [], open: 1, next: 1.5 + Math.random() * 2, until: -1, double: false};
+  for (const e of SPEC.eyes_open) {
+    const n = V3(e.normal).normalize(), r = V3(e.right).normalize(), u = new THREE.Vector3().crossVectors(n, r).normalize();
+    r.crossVectors(u, n);
+    const w = (B.width ?? 0.72) * e.line_width, h = w * (B.height ?? 1.25), d = w * (B.depth ?? 0.13);
+    // the eye hangs under the closed-eye line: its top edge sits on the line, so a blink folds it up into the line
+    const top = V3(e.center).addScaledVector(u, (B.lid ?? 0.9) * e.line_height);
+    // sit on the skin as it is now (the web export smoothed the old line's groove away): sample the skin under the
+    // eye on a 5x5 grid out to its rim, turn the eye to lie flat on it (fitted plane), then lift it to the highest sample so no
+    // skin cuts through the dome
+    const rc = new THREE.Raycaster();
+    const onSkin = p => { rc.set(host.localToWorld(p.clone().addScaledVector(n, 0.15)), n.clone().transformDirection(host.matrixWorld).negate());
+      const hit = rc.intersectObject(host, false)[0]; return hit ? host.worldToLocal(hit.point.clone()).sub(p).dot(n) : null; };
+    const steps = [-0.46, -0.23, 0, 0.23, 0.46], grid = steps.flatMap(a => steps.map(b => [a, b])).filter(([a, b]) => (2 * a) ** 2 + (2 * b) ** 2 <= 1.0);
+    const mid = top.clone().addScaledVector(u, -h / 2);
+    let hs = [];
+    for (let it = 0; it < 3; it++) {
+      hs = grid.map(([a, b]) => onSkin(mid.clone().addScaledVector(r, a * w).addScaledVector(u, b * h)));
+      const ok = grid.map((g, k) => [g, hs[k]]).filter(([, v]) => v !== null);
+      const sx = ok.reduce((t, [[a], v]) => t + a * w * v, 0) / ok.reduce((t, [[a]]) => t + (a * w) ** 2, 1e-9);
+      const sy = ok.reduce((t, [[, b], v]) => t + b * h * v, 0) / ok.reduce((t, [[, b]]) => t + (b * h) ** 2, 1e-9);
+      n.addScaledVector(r, -sx).addScaledVector(u, -sy).normalize();   // tilt toward the skin's own slope
+      u.crossVectors(n, r).normalize(); r.crossVectors(u, n);
+    }
+    const rise = Math.max(...hs.filter(v => v !== null));
+    mid.addScaledVector(n, rise); top.copy(mid).addScaledVector(u, h / 2);
+    const frame = new THREE.Group(); frame.matrixAutoUpdate = false;
+    frame.matrix.makeBasis(r, u, n).setPosition(top.clone().addScaledVector(n, -(B.sink ?? 0.35) * d)); host.add(frame);
+    const lid = new THREE.Group(); frame.add(lid);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), eyeMat);
+    ball.scale.set(w / 2, h / 2, d); ball.position.y = -h / 2; lid.add(ball);
+    const onDome = (x, y) => d * Math.sqrt(Math.max(0, 1 - (2 * x / w) ** 2 - (2 * y / h) ** 2));
+    if (B.glow !== false) {   // a warm glow in the lower half of the eye: reads as an iris, gives the eye depth
+      const g = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.MeshPhysicalMaterial({color: col(B.glow_color || '#6e3f24'), roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.85}));
+      g.scale.set(0.3 * w, 0.2 * h, 0.12 * d); g.position.set(0, -h / 2 - 0.22 * h, onDome(0, -0.22 * h) - 0.02 * d); lid.add(g);
+    }
+    for (const [x, y, s] of [[-0.18, 0.17, 0.13], [0.17, -0.2, 0.06]]) {   // catchlights: a big one up toward the light, a small one below
+      const k = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), shine), rx = x * w, ry = y * h;
+      k.scale.set(s * w, s * w * 1.15, s * w * 0.3); k.position.set(rx, -h / 2 + ry, onDome(rx, ry)); lid.add(k);
+    }
+    for (const m of [ball, ...lid.children]) m.castShadow = false;
+    // the closed eye: the toy's own line shape (taken off its surface for the web), drawn back on the skin where
+    // the eye folds up to, and shown only while the eye is shut
+    let line = null;
+    if (e.path && e.path.length > 2) {
+      const lift = (B.lid ?? 0.9) * e.line_height - Math.max(...e.path.map(q => q[1])), pts = [];
+      for (const [pu, pv] of e.path) {
+        const p = V3(e.center).addScaledVector(r, pu).addScaledVector(u, pv + lift), from = host.localToWorld(p.clone().addScaledVector(n, 0.15));
+        const dir = n.clone().transformDirection(host.matrixWorld).negate();
+        rc.set(from, dir); const hit = rc.intersectObject(host, false)[0];
+        pts.push(hit ? host.worldToLocal(hit.point.clone()).addScaledVector(n, 0.002) : p);
+      }
+      const rad = (B.line_width ?? 0.5) * (e.thickness || 0.02);
+      line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, rad, 8, false), mats.Line);
+      for (const end of [pts[0], pts[pts.length - 1]]) {   // round ends
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 8), mats.Line); cap.position.copy(end); line.add(cap);
+      }
+      line.visible = false; host.add(line); others.push(line);
+    }
+    EYES.lids.push(lid); EYES.lines.push(line); others.push(frame);
+  }
+}
+function blink(hold = 0) { if (!EYES) return; EYES.blinkT = 0; EYES.hold = hold; }
+function eyesStep(dt) {
+  const E = EYES, B = SPEC.blink || {};
+  if (E.blinkT === undefined && t > E.next) { blink(); E.double = Math.random() < 0.2; }
+  let open = 1;
+  if (E.blinkT !== undefined) {
+    E.blinkT += dt; const shut = 0.07, hold = E.hold, back = 0.11, u = E.blinkT;
+    open = u < shut ? 1 - u / shut : u < shut + hold ? 0 : u < shut + hold + back ? (u - shut - hold) / back : 1;
+    if (u >= shut + hold + back) {
+      E.blinkT = undefined;
+      if (E.double) { E.double = false; E.next = t + 0.12; } else E.next = t + (B.every_s ?? 3.2) * (0.6 + 0.9 * Math.random());
+    }
+  }
+  open = open * open * (3 - 2 * open);
+  const wire = bodies.length && bodies[0].material === ghost;
+  E.lids.forEach((lid, k) => { lid.scale.y = Math.max(0.001, open); lid.visible = open > 0.04;
+    if (E.lines[k]) E.lines[k].visible = !wire && open < 0.3; });
+}
+function faceSetup() {
+  if (SPEC.ears && bodies.length) earsSetup();
+  whiskersSetup();
+  if (SPEC.eyes_open && bodies.length) eyesSetup();
+  if (location.hash === '#debug') window.__toy = {cam, controls, aim, host: bodies[0], spec: SPEC,   // for tests: read the face state, move the camera
+    pick: (x, y) => { const r = renderer.domElement.getBoundingClientRect(); ptr.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1);
+      ray.setFromCamera(ptr, cam); const h = ray.intersectObject(bodies[0], false)[0]; return h ? bodies[0].worldToLocal(h.point.clone()).toArray() : null; },
+    state: () => ({ears: EARS.map(E => ({verts: E.list.length / 2, deg: Math.hypot(...E.th) * 180 / Math.PI})),
+                   whiskers: WHISK.map(w => ({verts: w.list.length / 2, len: w.len, tip_mm: w.d.length() * 1000})),
+                   eyes: EYES ? EYES.lids.map(l => +l.scale.y.toFixed(3)) : []})};
+}
+function faceTick(dt) {
+  if (EARS.length) { earsStep(dt); earsApply(); }
+  if (WHISK.length) { whiskersStep(dt); whiskersApply(); }
+  if (EYES) eyesStep(dt);
+}
+function faceTap(p) {             // a tap near an ear flicks it, near the whiskers they boing (anywhere else squeezes)
+  const local = p.clone().applyMatrix4(_m.copy(bodies[0].matrixWorld).invert());
+  for (const E of EARS) if (local.distanceTo(E.tip) < E.len * 0.9) { earFlick(E, 9); blink(0.25); return true; }
+  for (const w of WHISK) if (local.distanceTo(w.root) < w.len * 0.9) { whiskerBoing(1.1); blink(0.15); return true; }
+  return false;
+}
+
 let last = performance.now();
 function tick(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now; t += dt;
@@ -286,7 +506,9 @@ function tick(now) {
   const bob = swimming && !air ? 0.05 * Math.sin(t * 2 * Math.PI / 4) : 0;
   pivot.position.y = y + (air || y < bottomY - 1e-3 ? 0 : bob);
   if (swimming) { const ph = 2 * Math.PI * t / PER; bend(AMP * Math.sin(ph)); holder.rotation.y = 0.1 * Math.sin(ph - 1.2); holder.rotation.x = 0.05 * Math.sin(ph + 1); }
-  if (TL) { scene.updateMatrixWorld(); tailStep(dt); tailApply(); }
+  scene.updateMatrixWorld();
+  if (TL) { tailStep(dt); tailApply(); }
+  faceTick(dt);
   controls.update(); renderer.render(scene, cam); requestAnimationFrame(tick);
 }
 const aim = new THREE.Vector3(); let touched = false;

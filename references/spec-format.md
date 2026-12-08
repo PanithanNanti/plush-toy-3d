@@ -104,3 +104,24 @@ A list of rules applied in order, each blending a colour into the toy over a sof
 | `reach`, `root_ramp` | which vertices follow the tail (within 1.7 radii) and how gradually from the root (first 18 %) |
 
 The page adds inertia from the toy's own motion (drop, landing, sway) and flicks the tail when it is tapped.
+
+## Face on the web page: ears, whiskers, blinking eyes
+
+`toy.py rig specs/<toy>.json --write` fills `ears` and `eyes_open` (glTF axes, mesh-local, the web GLB's own space). Whisker physics needs nothing: every `Whisker` strand gets it. With `eyes_open` in the spec, `web` erases the closed-eye lines (paint and sculpted lid) from the page's copy of the toy; the build and its renders keep them.
+
+| Field | Meaning |
+|---|---|
+| `ears[].tip`, `base`, `radius` | ear tip, the centre of the ring where the ear meets the head, and that ring's radius. Vertices within the cone follow the ear, weighted by height up the ear |
+| `ears_physics.k`, `damping` | the ear spring (90) and how fast a swing dies down (5): lower `k` = floppier ears |
+| `ears_physics.gain`, `max_deg` | how strongly body motion swings the ears (0.35) and the largest swing (35) |
+| `eyes_open[].center`, `normal`, `right` | the middle of a closed-eye line, the surface direction there and the line's direction |
+| `eyes_open[].line_width`, `line_height` | the line's size: the eye is sized from it |
+| `eyes_open[].path`, `thickness` | the line's shape (a fitted arc, points across and up the face from `center`) and its thickness: the page draws it while the eye is shut |
+| `blink.width`, `height`, `depth` | eye width as a share of the line (0.72), height and dome depth as a share of the width (1.25, 0.13) |
+| `blink.lid` | how far above the line's middle the eye's top edge sits, in line heights (0.9): the line then reads as the upper lid |
+| `blink.sink` | how far the dome sinks into the surface, as a share of its depth (0.35) |
+| `blink.every_s` | the average time between blinks (3.2) |
+| `blink.line_width` | thickness of the drawn closed-eye line as a share of the measured one (0.5) |
+| `blink.glow`, `glow_color` | the warm glow in the lower half of the eye (on, `#6e3f24`); `false` for plain black eyes |
+| `whiskers_physics.k`, `damping`, `gain` | whisker spring (320), damping (3) and how strongly body motion swings them (0.15) |
+

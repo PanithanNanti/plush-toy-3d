@@ -298,7 +298,11 @@ def cmd_web(a):
     if not blend.exists():
         cmd_build(a)
     glb = work / f"{spec.stem}.glb"
+    sp = json.load(open(spec, encoding="utf-8"))
+    if sp.get("eyes_open"):   # the page draws open eyes: take the closed-eye lines off the surface it gets
+        os.environ["TOY_ERASE_LINES"] = json.dumps(sp["eyes_open"])
     blender("export_web.py", glb, blend=blend)
+    os.environ.pop("TOY_ERASE_LINES", None)
     page = work / f"{spec.stem}.html"
     tpl = (HERE.parent / "assets" / "viewer.html").read_text(encoding="utf-8")
     sp = json.load(open(spec, encoding="utf-8"))
@@ -309,9 +313,32 @@ def cmd_web(a):
     print(json.dumps({"glb": str(glb), "page": str(page), "glb_bytes": glb.stat().st_size}))
 
 
+def cmd_rig(a):
+    """Find ears and closed-eye lines on the web GLB for the page's ear physics and blinking eyes.
+    Writes rig.json and rig_check.png; add the result to the spec only after looking at the picture."""
+    spec, work, blend = paths(a)
+    if not blend.exists():
+        cmd_build(a)
+    glb = work / f"{spec.stem}.glb"
+    blender("export_web.py", glb, blend=blend)
+    out, check = work / "rig.json", work / "rig_check.png"
+    blender("face_rig.py", glb, out, check)
+    found = json.load(open(out))
+    if a.write:
+        sp = json.load(open(spec, encoding="utf-8"))
+        sp["ears"] = [{k: e[k] for k in ("tip", "base", "radius")} for e in found["ears"]]
+        sp["eyes_open"] = [{k: e[k] for k in ("center", "normal", "right", "line_width", "line_height", "path", "thickness")} for e in found["eyes_open"]]
+        for k in ("ears", "eyes_open"):
+            if not sp[k]:
+                del sp[k]
+        spec.write_text(json.dumps(sp, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps({"ears": len(found["ears"]), "eyes_open": len(found["eyes_open"]), "rig": str(out),
+                      "check": str(check), "written_to_spec": bool(a.write)}))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["build", "still", "story", "clip", "web", "compare", "match"])
+    p.add_argument("command", choices=["build", "still", "story", "clip", "web", "compare", "match", "rig"])
     p.add_argument("spec")
     p.add_argument("--variant", default="plush", choices=["plush", "jelly", "clay", "chrome", "wire"])
     p.add_argument("--angle", type=float, default=0.0, help="orbit the camera (degrees, + = toward the face)")
@@ -323,9 +350,10 @@ def main():
     p.add_argument("--matched", action="store_true", help="compare, still: render from the camera match found (runs match first if needed)")
     p.add_argument("--ref-head", type=float, default=0.55, help="compare: top share of the reference that is the head")
     p.add_argument("--face-dist", type=float, default=0.42, help="compare: close-up distance (fraction of normal)")
+    p.add_argument("--write", action="store_true", help="rig: put the ears and eyes found into the spec")
     a = p.parse_args()
     {"build": cmd_build, "still": cmd_still, "story": cmd_story, "clip": cmd_clip, "web": cmd_web,
-     "compare": cmd_compare, "match": cmd_match}[a.command](a)
+     "compare": cmd_compare, "match": cmd_match, "rig": cmd_rig}[a.command](a)
 
 
 if __name__ == "__main__":

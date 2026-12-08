@@ -10,9 +10,13 @@ What you get from one animal:
 
 - Two still images: soft fabric (Plush) and clear jelly (Jelly)
 - A vertical 9:16 story clip in 4 stages: wireframe → fabric → jelly → bouncy physics, with agent-role tags
-- A playable 3D web page: rotate it, switch materials, make it swim, drop it, and tap it to squish
+- A playable 3D web page: rotate it, switch materials, make it swim, drop it, and tap it to squish. Tails, ears and whiskers swing with real spring physics, and the eyes blink
 
 Both pictures above were made with this skill. The shark is built from basic shapes; the cat was sculpted by a local AI model from one picture.
+
+<p align="center"><img src="docs/cat_face_demo.gif" width="360" alt="The cat on its web page: it blinks, squints when squeezed, its ears flop when it lands and its whiskers spring"></p>
+
+On the web page the cat blinks, squints when you squeeze it, and its ears and whiskers swing with spring physics when it lands or when you tap them. [Watch the clip in full quality (mp4)](docs/cat_face_demo.mp4).
 
 ## Install (once)
 
@@ -82,6 +86,13 @@ Make the web page for the [seal] with toy.py web. Open it in a browser and check
 then publish it so I get a link to share.
 ```
 
+For a toy with ears and closed-eye lines (like the cat), add the ear physics and blinking eyes:
+
+```
+Run toy.py rig on the [cat] and show me rig_check.png. If the markers sit on the ear tips and the eye lines,
+run it again with --write, rebuild the web page, and check that the ears swing and the eyes blink.
+```
+
 **6. Let a team of agents work at once**
 
 ```
@@ -115,7 +126,7 @@ Export this toy as GLB so I can use it in [Unity / Roblox / my website]
 | File | What it does |
 |---|---|
 | `SKILL.md` | The guide Claude reads: steps, checklist, agent roles |
-| `scripts/toy.py` | The main command: build, still, story, clip, web, compare, match |
+| `scripts/toy.py` | The main command: build, still, story, clip, web, compare, match, rig |
 | `scripts/blender/*.py` | The workers inside Blender: shaping, rendering, swimming, physics, export |
 | `scripts/gpu/*.py` | Image-to-3D with Hunyuan3D, for a machine with an NVIDIA GPU (mode 2) |
 | `assets/viewer.html` | Template for the 3D web page (three.js) |
@@ -132,7 +143,7 @@ What Claude does for you (type "sculpt this picture with the AI mesh"):
 1. Removes whiskers and other thin lines from the picture first. Otherwise the AI sculpts them as raised ridges.
 2. Sculpts the shape with Hunyuan3D-2.1 from the single picture (`scripts/gpu/gen21.py`), 2–3 variants, and picks the best one.
 3. Renders the model as plain clay from 4 sides (`scripts/blender/ortho_views.py`), has an image AI paint those renders to match the original without touching the outlines, then projects the colours back (`mesh.project`). The colours then line up with the shape.
-4. Adds whiskers as 3D strands (`sticks`) and tail physics (`scripts/blender/tail_chain.py` + `tail_chain` in the spec).
+4. Adds whiskers as 3D strands (`sticks`) and tail physics (`scripts/blender/tail_chain.py` + `tail_chain` in the spec), then ear physics and blinking eyes for the web page (`toy.py rig`).
 5. Has a team of reviewers (likeness, anatomy, physics, colour) look at the images every time before saying it is done.
 
 `specs/cat_ai_example.json` is the spec of the orange cat in the picture above. Read it as a model for the values. The `shape.glb` and the 4 painted views it points to are not included; make your own from your picture with steps 2–3.

@@ -943,15 +943,8 @@ def sstep(e0, e1, x):
 
 
 def project_views(co, nor, P):
-    """Colour each vertex from the turnaround views that see it: orthographic projection, the view
-    facing the surface most wins (weight = cos^4), views blocked by other geometry are skipped."""
-    cams = {"front": (Vector((1, 0, 0)), Vector((0, 1, 0))), "left": (Vector((0, 1, 0)), Vector((-1, 0, 0))),
-            "back": (Vector((-1, 0, 0)), Vector((0, -1, 0))), "right": (Vector((0, -1, 0)), Vector((1, 0, 0)))}
-    # occlusion test against the body alone: whiskers, eyes and lines must not shade the projected colours
-    polys = [list(p.vertices) for p in body.data.polygons if max(p.vertices) < NB]
-    tree = BVHTree.FromPolygons([tuple(c) for c in co[:NB]], polys)
-    acc = np.zeros((len(co), 3))
-    wsum = np.zeros(len(co))
+    """Colour each vertex from the turnaround views that see it: reads the pictures, then runs the colour maths."""
+    views = []
     for name, fname in P["views"].items():
         flip = fname.startswith("mirror:")
         img = bpy.data.images.load(spec_path(fname.split(":", 1)[1] if flip else fname))
@@ -960,8 +953,22 @@ def project_views(co, nor, P):
         px = np.empty(Wi * Hi * 4, np.float32)
         img.pixels.foreach_get(px)
         px = px.reshape(Hi, Wi, 4)              # row 0 = bottom of the picture
-        if flip:
-            px = px[:, ::-1]
+        views.append((name, np.ascontiguousarray(px[:, ::-1]) if flip else px))
+    return project_views_py(co, nor, P, views)
+
+
+def project_views_py(co, nor, P, views):
+    """The colour maths: orthographic projection, the view facing the surface most wins (weight = cos^sharp),
+    views blocked by other geometry are skipped."""
+    cams = {"front": (Vector((1, 0, 0)), Vector((0, 1, 0))), "left": (Vector((0, 1, 0)), Vector((-1, 0, 0))),
+            "back": (Vector((-1, 0, 0)), Vector((0, -1, 0))), "right": (Vector((0, -1, 0)), Vector((1, 0, 0)))}
+    # occlusion test against the body alone: whiskers, eyes and lines must not shade the projected colours
+    polys = [list(p.vertices) for p in body.data.polygons if max(p.vertices) < NB]
+    tree = BVHTree.FromPolygons([tuple(c) for c in co[:NB]], polys)
+    acc = np.zeros((len(co), 3))
+    wsum = np.zeros(len(co))
+    for name, px in views:
+        Hi, Wi = px.shape[:2]
         alpha = px[:, :, 3] > 0.5
         for _ in range(P.get("erode", 0)):  # drop the soft cut-out edge, it holds background colour
             alpha = alpha & np.roll(alpha, 1, 0) & np.roll(alpha, -1, 0) & np.roll(alpha, 1, 1) & np.roll(alpha, -1, 1)
@@ -1060,7 +1067,9 @@ if PAINT:
     if MESH and MESH.get("project"):
         nv = np.empty(n * 3)
         me.vertices.foreach_get("normal", nv)
+        t_proj = __import__("time").perf_counter()
         rgb = project_views(co, nv.reshape(n, 3), MESH["project"])
+        print("@@JSON@@" + json.dumps({"project_s": round(__import__("time").perf_counter() - t_proj, 3)}))
     co_body = co
     if HEAD:
         Hinv = np.array(HROT.inverted())

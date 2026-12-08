@@ -12,6 +12,7 @@ python3 scripts/toy.py build  specs/<toy>.json             # toys/<toy>/toy.blen
 python3 scripts/toy.py still  specs/<toy>.json --variant plush|jelly|chrome|wire [--angle 20] [--quick]
 python3 scripts/toy.py story  specs/<toy>.json [--quick]   # 4 segments + toys/<toy>/<toy>_story.mp4
 python3 scripts/toy.py web    specs/<toy>.json             # toys/<toy>/<toy>.html (one file, playable)
+python3 scripts/toy.py rig    specs/<toy>.json [--write]   # ears and closed-eye lines for the page's ear physics and blinking eyes
 python3 scripts/toy.py match   specs/<toy>.json --ref pic.png [--angle 40 --span 60]   # the picture's camera + outline overlap (about 2 s)
 python3 scripts/toy.py compare specs/<toy>.json --ref pic.png [--matched | --angle 0] [--quick]   # reference | render sheet, body + face
 ```
@@ -54,6 +55,13 @@ Work in two phases. **Form first**: render `--variant clay` and send the likenes
 ## Physics
 
 `story`'s squish segment is real Blender physics: a 6x4x4 lattice cage around the toy carries a soft body, and the toy follows the cage through a Lattice modifier, so a ~400k-triangle toy jiggles for the cost of 96 simulated points. Landing squash and rebound stretch are timed from the fall (free fall, g = 9.81) and keep the volume. The script prints `squash_min` and `stretch_max`: about 0.85 and 1.11 is right; `physics.squish` (0-1) scales it. The web page runs its own real-time version: gravity, floor bounce with restitution, and a damped squash spring you can poke.
+
+The web page also moves the face, all driven by how each part's root moves (drop, landing, squash, sway):
+- **Whiskers** (any `Whisker` strands, nothing to set): each strand is a cantilever spring; the tip swings most. Tapping near them makes them boing.
+- **Ears** (`ears` in the spec): each ear turns about its base on a soft spring, twitches by itself every 4-10 s, and flicks when tapped.
+- **Blinking eyes** (`eyes_open`): open glossy eyes where the toy's closed-eye lines were. `web` takes those lines off the page's copy of the toy (the paint, and the sculpted lid: the patch is refilled with the smoothest surface that meets the skin around it, then repainted from the fur around it), and the page draws the same line shape back only while an eye is shut. Blinks come about every 3 s, sometimes twice, and the eyes squint shut when the toy is squeezed. Stills and clips from Blender keep the closed eyes.
+
+`toy.py rig` finds the ears (the top of the body splits into two pieces) and the closed-eye lines (the darkest painted spots; of the three biggest, the two farthest apart) on the web GLB, and writes `rig.json` and `rig_check.png`. Look at the picture first: red markers on the ear tips, blue on the ear bases, green on the eye centres and line ends. Then run it with `--write` to put the result into the spec, and `web` again. `rig` reads the lines from an export that still has them, so it can be run again after `web`. Eyes need painted closed-eye lines (a toy made with `mesh.project`); for a toy with open `eyes` leave `eyes_open` out.
 
 ## References
 
