@@ -33,6 +33,7 @@ button[aria-pressed=true]{background:var(--acc);color:#fff}
 #load{position:fixed;inset:0;display:grid;place-items:center;font:500 18px Mitr,sans-serif}
 @media(max-width:600px){.dock{gap:8px}.grp{padding:6px 8px 8px}button{padding:0 12px;font-size:14px}.hint{font-size:13px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+.mascot,.mascot body{background:transparent}.mascot .dock,.mascot .chip,.mascot .hint{display:none}.mascot #load{font-size:0}
 </style>
 </head>
 <body>
@@ -54,6 +55,10 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 {
 const SPEC = __SPEC_JSON__;
+// mascot mode (#mascot): the toy alone on a transparent page, for embedding in an app (a desktop widget):
+// no buttons, fixed framing with the feet on the bottom edge, no floor shadow, 30 fps, and window.__mascot.pause()
+const MASCOT = /[#&?]mascot\b/.test(location.href);
+if (MASCOT) document.documentElement.classList.add('mascot');
 const GLB = "__GLB_BASE64__";
 const C = SPEC.colors, wag = SPEC.wag || {}, phys = SPEC.physics || {};
 document.getElementById('title').innerHTML = '';
@@ -65,7 +70,7 @@ const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !MASCOT;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.append(renderer.domElement);
 const scene = new THREE.Scene();
@@ -80,7 +85,7 @@ Object.assign(key.shadow.camera, {left: -2, right: 2, top: 2, bottom: -2}); key.
 scene.add(key, new THREE.HemisphereLight(0xffffff, 0xb9bcc6, 0.8));
 const rim = new THREE.DirectionalLight(0xffffff, 1.4); rim.position.set(-2.6, 2.6, -1.8); scene.add(rim);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({opacity: 0.16}));
-floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor); floor.visible = !MASCOT;
 
 const col = h => new THREE.Color(h);
 const mats = {
@@ -133,6 +138,7 @@ new GLTFLoader().parse(bytes, '', g => {
   aim.copy(centre).add(new THREE.Vector3(0, -size * 0.11, 0));  // toy sits above the dock
   cam.position.copy(aim).add(new THREE.Vector3(0.62, 0.22, 0.68));
   controls.target.copy(aim); fit();
+  if (MASCOT) { controls.enableZoom = false; controls.enablePan = false; frameMascot(); }
   if (SPEC.tail_chain) tailSetup();
   faceSetup();
   document.getElementById('load').remove();
@@ -148,7 +154,7 @@ function setMat(m) {
 document.querySelectorAll('#mat button').forEach(b => b.onclick = () => setMat(b.dataset.m));
 
 // ---- motion + physics: tail bend, gravity drop with bounce, squash spring ----
-let swimming = !matchMedia('(prefers-reduced-motion: reduce)').matches, t = 0;
+let swimming = !MASCOT && !matchMedia('(prefers-reduced-motion: reduce)').matches, t = 0;   // a mascot sits still
 const swimBtn = document.getElementById('swim');
 swimBtn.setAttribute('aria-pressed', swimming);
 swimBtn.onclick = () => { swimming = !swimming; swimBtn.setAttribute('aria-pressed', swimming); if (!swimming) bend(0); };
@@ -160,7 +166,7 @@ document.getElementById('drop').onclick = () => hopTo((phys.drop_height || 0.45)
 const poke = () => { vs += 2.2 + 2 * soft; if (!air) hopTo(0.06); blink(0.45); };   // squeezed: a happy squint
 document.getElementById('poke').onclick = poke;
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
-renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (MASCOT) wake(); });
 renderer.domElement.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
   const r = renderer.domElement.getBoundingClientRect();
@@ -294,7 +300,7 @@ function baseV(D, i, out) {   // the rest pose, plus what bend() did this frame 
   return out;
 }
 
-let EARS = [], WHISK = [], EYES = null;
+let EARS = [], WHISK = [], EYES = null, scripted = false;   // scripted: a test drives blinks and twitches
 function earsSetup() {
   const o = bodies[0], D = deform.find(d => d.o === o), E = SPEC.ears_physics || {};
   for (const e of SPEC.ears) {
@@ -313,14 +319,14 @@ function earsSetup() {
                k: E.k ?? 90, c: E.damping ?? 5, gain: E.gain ?? 0.35, max: (E.max_deg ?? 35) * Math.PI / 180, next: 2 + Math.random() * 5});
   }
 }
-function earFlick(ear, s) { ear.om[0] += s * (Math.random() < 0.5 ? 1 : -1); ear.om[1] += s * 0.6 * (Math.random() - 0.5); }
+function earFlick(ear, s) { ear.om[0] += s * (scripted || Math.random() < 0.5 ? 1 : -1); ear.om[1] += scripted ? 0 : s * 0.6 * (Math.random() - 0.5); }
 function earsStep(dt) {
   const a = new THREE.Vector3(), al = new THREE.Vector3();
   for (const E of EARS) {
     a.copy(rootAcc(E, E.tip, E.o, dt, 60)).multiplyScalar(-E.gain);
     al.crossVectors(E.tip.clone().sub(E.base), a).divideScalar(E.len * E.len);     // the push on the tip, as a turn about the base
     const f = [al.dot(E.e1), al.dot(E.e2)];
-    if (!calm && t > E.next) { earFlick(E, 5 + 3 * Math.random()); E.next = t + 4 + Math.random() * 6; }   // a cat's ear twitch
+    if (!calm && !scripted && t > E.next) { earFlick(E, 5 + 3 * Math.random()); E.next = t + (MASCOT ? 8 + Math.random() * 12 : 4 + Math.random() * 6); }   // a cat's ear twitch
     const n = 4, h = dt / n;
     for (let s = 0; s < n; s++) for (let k = 0; k < 2; k++) {
       E.om[k] += (f[k] - E.k * E.th[k] - E.c * E.om[k]) * h; E.th[k] = Math.max(-E.max, Math.min(E.max, E.th[k] + E.om[k] * h));
@@ -364,7 +370,8 @@ function whiskersSetup() {
     }
   }
 }
-function whiskerBoing(s) { for (const w of WHISK) w.v.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).projectOnPlane(w.ax).setLength(s * (0.7 + 0.6 * Math.random()))); }
+function whiskerBoing(s) { for (const w of WHISK) w.v.add((scripted ? new THREE.Vector3(0, 1, 0).cross(w.ax) : new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5))
+  .projectOnPlane(w.ax).setLength(s * (scripted ? 1 : 0.7 + 0.6 * Math.random()))); }
 function whiskersStep(dt) {
   const f = new THREE.Vector3();
   for (const w of WHISK) {
@@ -456,7 +463,7 @@ function eyesSetup() {
 function blink(hold = 0) { if (!EYES) return; EYES.blinkT = 0; EYES.hold = hold; }
 function eyesStep(dt) {
   const E = EYES, B = SPEC.blink || {};
-  if (E.blinkT === undefined && t > E.next) { blink(); E.double = Math.random() < 0.2; }
+  if (!scripted && E.blinkT === undefined && t > E.next) { blink(); E.double = Math.random() < 0.2; }
   let open = 1;
   if (E.blinkT !== undefined) {
     E.blinkT += dt; const shut = 0.07, hold = E.hold, back = 0.11, u = E.blinkT;
@@ -471,11 +478,76 @@ function eyesStep(dt) {
   E.lids.forEach((lid, k) => { lid.scale.y = Math.max(0.001, open); lid.visible = open > 0.04;
     if (E.lines[k]) E.lines[k].visible = !wire && open < 0.3; });
 }
+// ---- export for a native player (tests only): everything the setup worked out, as plain arrays. Typed arrays go
+// out as base64 little-endian bytes: {f32: '...'} / {u32: '...'}
+function exportRig() {
+  const b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+  const F = a => ({f32: b64(Float32Array.from(a))}), U = a => ({u32: b64(Uint32Array.from(a))});
+  const geo = (g, m) => {           // positions, normals, indices of a geometry, moved by matrix m (or not)
+    const p = g.attributes.position, n = g.attributes.normal, P = [], N = [], v = new THREE.Vector3(), nm = m ? new THREE.Matrix3().getNormalMatrix(m) : null;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i); if (m) v.applyMatrix4(m); P.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(n, i); if (m) v.applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z);
+    }
+    const I = g.index ? Array.from(g.index.array) : [...Array(p.count).keys()];
+    return {pos: F(P), nor: F(N), idx: U(I)};
+  };
+  const merge = parts => {          // several {pos,nor,idx} with plain arrays -> one
+    const P = [], N = [], I = []; for (const q of parts) { const o = P.length / 3; P.push(...q.P); N.push(...q.N); I.push(...q.I.map(i => i + o)); }
+    return {pos: F(P), nor: F(N), idx: U(I)};
+  };
+  const raw = (g, m) => { const p = g.attributes.position, n = g.attributes.normal, P = [], N = [], v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); }
+    return {P, N, I: g.index ? Array.from(g.index.array) : [...Array(p.count).keys()]}; };
+  scene.updateMatrixWorld(true);
+  const body = bodies[0], bD = deform.find(d => d.o === body);
+  const wh = others.find(o => o.material === mats.Whisker), wD = wh && deform.find(d => d.o === wh);
+  const out = {
+    body: {pos: F(bD.p0), nor: F(bD.n0), col: F(body.userData.cols.plush.array), idx: U(body.geometry.index.array)},
+    whisker: wh ? {pos: F(wD.p0), nor: F(wD.n0), idx: U(wh.geometry.index.array)} : null,
+    model: body.matrixWorld.toArray(), pivot_y: pivot.position.y,
+    camera: {pos: cam.position.toArray(), target: controls.target.toArray(), up: cam.up.toArray(), fov: cam.fov, near: cam.near, far: cam.far},
+    lights: {key: [key.position.toArray(), key.intensity, key.color.toArray()], rim: [rim.position.toArray(), rim.intensity, rim.color.toArray()],
+             hemi: [scene.children.find(o => o.isHemisphereLight).color.toArray(), scene.children.find(o => o.isHemisphereLight).groundColor.toArray(), scene.children.find(o => o.isHemisphereLight).intensity],
+             env: scene.environmentIntensity},
+    colors: {eye: mats.Eye.color.toArray(), line: mats.Line.color.toArray(), whisker: mats.Whisker.color.toArray(), sheen: mats.plush.sheenColor.toArray()},
+    squash: {K, D, G, soft, bottomY, y, drop: phys.drop_height || 0.45},
+    ears: EARS.map(E => ({tip: E.tip.toArray(), base: E.base.toArray(), len: E.len, e1: E.e1.toArray(), e2: E.e2.toArray(), k: E.k, c: E.c, gain: E.gain, max: E.max,
+                          idx: U(E.list.filter((_, k) => k % 2 === 0).map(i => i / 3)), w: F(E.list.filter((_, k) => k % 2 === 1))})),
+    whiskers: WHISK.map(w => ({root: w.root.toArray(), ax: w.ax.toArray(), len: w.len, k: w.k, c: w.c, gain: w.gain,
+                               idx: U(w.list.filter((_, k) => k % 2 === 0).map(i => i / 3)), shape: F(w.list.filter((_, k) => k % 2 === 1))})),
+    tail: TL ? {P0: TL.P0.flatMap(q => q.toArray()), segLen: TL.segLen, dir0: TL.dir0.flatMap(q => q.toArray()), s: TL.s, stiff: TL.stiff,
+                amp: TL.amp, per: TL.per, damp: TL.damp,
+                bind: F(TL.binds[0].list), } : null,
+    eyes: EYES ? EYES.lids.map((lid, k) => {
+      const frame = lid.parent; lid.updateMatrix(); const parts = {eye: [], glow: [], shine: []};
+      for (const m of lid.children) { m.updateMatrix(); const kind = m.material === lid.children[0].material ? 'eye' : m.material.color && m.material.isMeshBasicMaterial ? 'shine' : 'glow';
+        parts[kind].push(raw(m.geometry, m.matrix)); }
+      const glowMat = lid.children.find(m => !m.material.isMeshBasicMaterial && m.material !== lid.children[0].material)?.material;
+      let line = null;
+      const L = EYES.lines[k]; if (L) { L.updateMatrix(); const ps = [raw(L.geometry, new THREE.Matrix4())]; for (const c of L.children) { c.updateMatrix(); ps.push(raw(c.geometry, c.matrix)); } line = merge(ps); }
+      return {frame: frame.matrix.toArray(), eye: merge(parts.eye), glow: parts.glow.length ? merge(parts.glow) : null, shine: merge(parts.shine),
+              glow_color: glowMat ? glowMat.color.toArray() : null, line};
+    }) : [],
+    blink: {every: (SPEC.blink || {}).every_s ?? 3.2},
+    size, web_yaw: (SPEC.stage && SPEC.stage.web_yaw_deg) || 0,
+  };
+  return JSON.stringify(out);
+}
 function faceSetup() {
   if (SPEC.ears && bodies.length) earsSetup();
   whiskersSetup();
   if (SPEC.eyes_open && bodies.length) eyesSetup();
-  if (location.hash === '#debug') window.__toy = {cam, controls, aim, host: bodies[0], spec: SPEC,   // for tests: read the face state, move the camera
+  if (/debug/.test(location.hash)) window.__toy = {cam, controls, aim, host: bodies[0], spec: SPEC,   // for tests: read the face state, move the camera
+    exportRig, nosleep: () => { nosleep = true; }, hop: h => hopTo(h), boing: v => whiskerBoing(v),
+    frame: () => { const b64 = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
+      const wh = others.find(o => o.material === mats.Whisker);
+      return {t, s, vs, y, vy, air, lids: EYES ? EYES.lids.map(l => l.scale.y) : [], lines: EYES ? EYES.lines.map(l => !!(l && l.visible)) : [],
+              ears: EARS.map(E => [...E.th, ...E.om]), model: bodies[0].matrixWorld.toArray(),
+              body: b64(bodies[0].geometry.attributes.position.array), bnor: b64(bodies[0].geometry.attributes.normal.array),
+              whisker: wh ? b64(wh.geometry.attributes.position.array) : null}; },
+    scene, script: () => { scripted = true; }, kick: v => { vs += v; }, blink: h => blink(h || 0),
+    flick: (k, v) => EARS[k] && earFlick(EARS[k], v), wagTail: on => { if (TL) TL.wag = on; },
     pick: (x, y) => { const r = renderer.domElement.getBoundingClientRect(); ptr.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1);
       ray.setFromCamera(ptr, cam); const h = ray.intersectObject(bodies[0], false)[0]; return h ? bodies[0].worldToLocal(h.point.clone()).toArray() : null; },
     state: () => ({ears: EARS.map(E => ({verts: E.list.length / 2, deg: Math.hypot(...E.th) * 180 / Math.PI})),
@@ -496,6 +568,9 @@ function faceTap(p) {             // a tap near an ear flicks it, near the whisk
 
 let last = performance.now();
 function tick(now) {
+  if (paused) return;                                       // the app hid the card: stop drawing until it comes back
+  if (MASCOT && now - lastDraw < 1000 / 30 - 2) { requestAnimationFrame(tick); return; }   // 30 fps is plenty on a widget
+  lastDraw = now;
   const dt = Math.min(0.033, (now - last) / 1000); last = now; t += dt;
   if (air) { vy -= G * dt; y += vy * dt;
     if (y <= 0 && vy < 0) { y = 0; vs += -vy * (0.9 + soft); vy = -vy * 0.32; if (vy < 0.5) { vy = 0; air = false; rest = 0; } } }
@@ -503,22 +578,77 @@ function tick(now) {
   vs += (-K * s - D * vs) * dt; s += vs * dt; s = Math.max(-0.35, Math.min(0.45, s));
   const sy = 1 - s, sx = 1 / Math.sqrt(Math.max(0.3, sy));
   pivot.scale.set(sx, sy, sx);
-  const bob = swimming && !air ? 0.05 * Math.sin(t * 2 * Math.PI / 4) : 0;
+  const bob = swimming && !air ? 0.05 * Math.sin(t * 2 * Math.PI / (wag.bob_period_s ?? 4)) : 0;
   pivot.position.y = y + (air || y < bottomY - 1e-3 ? 0 : bob);
   if (swimming) { const ph = 2 * Math.PI * t / PER; bend(AMP * Math.sin(ph)); holder.rotation.y = 0.1 * Math.sin(ph - 1.2); holder.rotation.x = 0.05 * Math.sin(ph + 1); }
   scene.updateMatrixWorld();
   if (TL) { tailStep(dt); tailApply(); }
   faceTick(dt);
-  controls.update(); renderer.render(scene, cam); requestAnimationFrame(tick);
+  const turned = controls.update(); renderer.render(scene, cam); sendBox(now);
+  if (MASCOT && !nosleep && !turned && !moving()) return sleep();        // nothing moves: stop drawing until the next blink or twitch
+  requestAnimationFrame(tick);
+}
+// ---- mascot: draw only while something moves. At rest the page sleeps (no frames at all) and wakes for the next
+// scheduled blink or ear twitch, a tap or a drag; the clock t jumps over the time it slept
+let sleeping = false, sleptAt = 0, wakeTimer = 0, nosleep = false;
+function moving() {               // "still" = nothing would move by a visible amount at widget size (~1/1000 of the toy)
+  const eps = 0.001 * size;
+  if (air || Math.abs(s) > 2e-3 || Math.abs(vs) > 2e-2 || y < bottomY - 1e-4) return true;
+  if (EYES && EYES.blinkT !== undefined) return true;
+  for (const E of EARS) if ((Math.abs(E.th[0]) + Math.abs(E.th[1])) * E.len > eps || (Math.abs(E.om[0]) + Math.abs(E.om[1])) * E.len > 10 * eps) return true;
+  for (const w of WHISK) if (w.d.length() > eps || w.v.length() > 10 * eps) return true;
+  if (TL && (TL.wag || TL.v.some(v => v.length() > 10 * eps))) return true;
+  return false;
+}
+function sleep() {
+  sleeping = true; sleptAt = performance.now();
+  const due = [EYES?.next, ...EARS.map(E => E.next)].filter(Number.isFinite).map(v => v - t);
+  wakeTimer = setTimeout(wake, 1000 * Math.max(0.05, Math.min(30, ...due)));
+}
+function wake() {
+  if (!sleeping || paused) return;
+  clearTimeout(wakeTimer); sleeping = false; t += (performance.now() - sleptAt) / 1000;
+  last = performance.now(); lastDraw = 0; requestAnimationFrame(tick);
 }
 const aim = new THREE.Vector3(); let touched = false;
-controls.addEventListener('start', () => touched = true);
+controls.addEventListener('start', () => { touched = true; if (MASCOT) wake(); });
 function fit() {                    // distance that fits the toy across the narrower side of the screen
   const v = THREE.MathUtils.degToRad(cam.fov), hf = 2 * Math.atan(Math.tan(v / 2) * cam.aspect);
   const d = Math.max(size * 0.62 / Math.tan(Math.min(v, hf) / 2), size * 1.6);
   cam.position.sub(aim).setLength(d).add(aim); controls.update();
 }
-function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 40 : 30; cam.updateProjectionMatrix(); if (!touched && size > 1) fit(); }
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = MASCOT ? 30 : w < h ? 40 : 30; cam.updateProjectionMatrix();
+  if (MASCOT && size > 1) frameMascot(); else if (!touched && size > 1) fit(); }
+function frameMascot() {          // 3/4 view, the whole toy in frame, its feet near the bottom edge (it sits on the card)
+  const tgt = aim.clone().add(new THREE.Vector3(0, size * (SPEC.mascot?.lift ?? 0.135), 0));
+  controls.target.copy(tgt); cam.position.copy(tgt).add(new THREE.Vector3(0.62, 0.16, 0.68).setLength(size * (SPEC.mascot?.distance ?? 1.475)));
+  controls.update();
+}
+let paused = false, lastDraw = 0;
+window.__mascot = {pause: on => { const was = paused; paused = !!on;
+    if (paused && sleeping) { clearTimeout(wakeTimer); sleeping = false; }
+    if (was && !paused) { last = performance.now(); requestAnimationFrame(tick); } },
+  state: () => ({sleeping, paused, air, s: +s.toFixed(5), vs: +vs.toFixed(5), y: +y.toFixed(5), bottomY: +bottomY.toFixed(5),
+    blink: EYES?.blinkT, ears: EARS.map(E => [E.th, E.om].flat().map(v => +v.toFixed(4))),
+    wh: Math.max(0, ...WHISK.map(w => w.d.length())), tail: TL ? [TL.wag, Math.max(...TL.v.map(v => v.length()))] : null, size}),
+  box: () => toyBox()};
+let boxAt = -1, boxSent = '';
+function toyBox() {               // the toy's rectangle on the page (CSS px, top-left origin), for an app to route clicks
+  const b = new THREE.Box3(), r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+  for (const o of bodies) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let k = 0; k < 8; k++) {
+    v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(cam);
+    const x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  return [x0, y0, x1, y1].map(n => Math.round(Math.max(0, n)));
+}
+function sendBox(now) {           // tell the app where the toy is, twice a second when it changes
+  if (!MASCOT || now - boxAt < 500 || !bodies.length) return;
+  boxAt = now; const b = toyBox(), key = b.join();
+  if (key !== boxSent) { boxSent = key; window.webkit?.messageHandlers?.mascotBox?.postMessage(b); }
+}
 new ResizeObserver(resize).observe(stage);
 }
 </script>
