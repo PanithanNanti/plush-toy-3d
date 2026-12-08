@@ -6,7 +6,8 @@
   python3 toy.py story  specs/shark.json [--quick]    # all clip segments + the finished MP4
   python3 toy.py clip   specs/shark.json              # re-assemble the MP4 from rendered segments
   python3 toy.py web    specs/shark.json              # GLB + one-file interactive web page
-  python3 toy.py compare specs/cat.json --ref cat.png [--angle 15] [--variant clay]   # reference vs render sheet
+  python3 toy.py match   specs/cat.json --ref cat.png [--angle 40 --span 60]   # find the picture's camera, score the outline
+  python3 toy.py compare specs/cat.json --ref cat.png [--matched | --angle 15] [--variant clay]   # reference vs render sheet
 
 Outputs go to ./toys/<spec name>/ in the current folder (override with --work DIR).
 --quick renders small and fast (360x640, few samples) to check a change before the real render.
@@ -82,6 +83,8 @@ def cmd_still(a):
     if not blend.exists():
         cmd_build(a)
     res, sp, sj = quality(a)
+    if a.matched:
+        res = matched(a, work, 675 if a.quick else 1350)
     samples = 384 if not a.quick else 32
     out = work / f"{a.variant}{'_quick' if a.quick else ''}.png"
     blender("render.py", out, a.variant, res, samples, a.angle, a.engine, blend=blend)
@@ -219,6 +222,27 @@ def cmd_clip(a):
     print(json.dumps({"clip": str(out), "seconds": round(starts[-1] + lens[-1], 2), "bytes": out.stat().st_size}))
 
 
+def cmd_match(a):
+    """Find the camera of the reference picture and score how well the toy's outline overlaps it."""
+    spec, work, blend = paths(a)
+    if not blend.exists():
+        cmd_build(a)
+    if not a.ref:
+        sys.exit("match needs --ref <reference image>")
+    return blender("match.py", pathlib.Path(a.ref).resolve(), work, a.angle, a.span, blend=blend)
+
+
+def matched(a, work, long_side):
+    """Use the matched camera for the renders that follow; returns a resolution with the picture's aspect."""
+    mj = work / "match.json"
+    if not mj.exists() or (a.ref and json.load(open(mj))["ref"] != str(pathlib.Path(a.ref).resolve())):
+        cmd_match(a)
+    os.environ["TOY_CAM"] = str(mj)
+    w, h = json.load(open(mj))["ref_size"]
+    f = long_side / max(w, h)
+    return f"{round(w * f)}x{round(h * f)}"
+
+
 def cmd_compare(a):
     """Reference vs render, whole toy and face close-up, in one sheet to look at (needs Pillow)."""
     from PIL import Image, ImageDraw
@@ -231,7 +255,11 @@ def cmd_compare(a):
     face = sp.get("face_center") or next((b["center"] for b in sp.get("blobs", []) if b["name"].lower() == "head"), None)
     res, samples = ("600x600", 24) if a.quick else ("900x900", 96)
     full, close = work / "cmp_full.png", work / "cmp_face.png"
-    blender("render.py", full, a.variant, res, samples, a.angle, "cycles", blend=blend)
+    if a.matched:
+        res_full = matched(a, work, 600 if a.quick else 900)
+    else:
+        res_full = res
+    blender("render.py", full, a.variant, res_full, samples, a.angle, "cycles", blend=blend)
     if face:
         blender("render.py", close, a.variant, res, samples, a.angle, "cycles", *face, a.face_dist, blend=blend)
     ref = Image.open(a.ref).convert("RGB")
@@ -242,6 +270,8 @@ def cmd_compare(a):
     if face:
         top = ref.crop((0, 0, ref.width, round(ref.height * a.ref_head)))   # the head part of the reference
         rows.append([fit(top), fit(Image.open(close).convert("RGB"))])
+    if a.matched:   # the outline on the picture, and where the two silhouettes differ
+        rows.append([fit(Image.open(work / "match_overlay.png").convert("RGB")), fit(Image.open(work / "match_diff.png").convert("RGB"))])
     W = max(sum(i.width for i in r) for r in rows) + 30
     sheet = Image.new("RGB", (W, H * len(rows) + 10 * (len(rows) + 1)), (255, 255, 255))
     y = 10
@@ -256,7 +286,11 @@ def cmd_compare(a):
     d.text((24 + rows[0][0].width, 14), "render", fill=(200, 0, 0))
     out = work / f"compare{'_quick' if a.quick else ''}.png"
     sheet.save(out)
-    print(json.dumps({"compare": str(out)}))
+    rep = {"compare": str(out)}
+    if a.matched:
+        mj = json.load(open(work / "match.json"))
+        rep.update({k: mj[k] for k in ("angle", "height", "iou", "picture_only_pct", "toy_only_pct")})
+    print(json.dumps(rep))
 
 
 def cmd_web(a):
@@ -277,19 +311,21 @@ def cmd_web(a):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["build", "still", "story", "clip", "web", "compare"])
+    p.add_argument("command", choices=["build", "still", "story", "clip", "web", "compare", "match"])
     p.add_argument("spec")
     p.add_argument("--variant", default="plush", choices=["plush", "jelly", "clay", "chrome", "wire"])
     p.add_argument("--angle", type=float, default=0.0, help="orbit the camera (degrees, + = toward the face)")
     p.add_argument("--engine", choices=["cycles", "eevee"], default="cycles", help="still: eevee renders in seconds, for review rounds")
     p.add_argument("--quick", action="store_true", help="small fast preview render")
     p.add_argument("--work", help="output folder (default: ./toys/<spec name>)")
-    p.add_argument("--ref", help="compare: the reference picture")
+    p.add_argument("--ref", help="compare, match: the reference picture (plain background or transparent)")
+    p.add_argument("--span", type=float, default=180.0, help="match: search this many degrees either side of --angle")
+    p.add_argument("--matched", action="store_true", help="compare, still: render from the camera match found (runs match first if needed)")
     p.add_argument("--ref-head", type=float, default=0.55, help="compare: top share of the reference that is the head")
     p.add_argument("--face-dist", type=float, default=0.42, help="compare: close-up distance (fraction of normal)")
     a = p.parse_args()
     {"build": cmd_build, "still": cmd_still, "story": cmd_story, "clip": cmd_clip, "web": cmd_web,
-     "compare": cmd_compare}[a.command](a)
+     "compare": cmd_compare, "match": cmd_match}[a.command](a)
 
 
 if __name__ == "__main__":

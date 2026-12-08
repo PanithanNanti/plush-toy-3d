@@ -55,7 +55,8 @@ Use the plush-toy-3d skill to make a toy that matches the attached picture.
 Start by listing what you see: proportions, every body part, the colour of each region, the face.
 Then write a new spec based on specs/cat.json (for a sitting animal) or shark.json (for a swimming one).
 Sample colours from the picture's pixels; do not guess.
-Loop: toy.py compare --ref <picture> --quick, then open the comparison sheet (whole body + face close-up).
+Loop: toy.py compare --ref <picture> --matched --quick, then open the comparison sheet (whole body + face close-up + outline overlay).
+Tell me the outline overlap score (iou) every round.
 Fix one group at a time: pose/angle -> shape -> colour -> face -> fabric, until nothing is left that a viewer would notice.
 ```
 
@@ -104,6 +105,7 @@ Export this toy as GLB so I can use it in [Unity / Roblox / my website]
 - **A rough first round is normal:** the example shark went through 6 rounds of fixes. Have Claude open the image itself every round and name what is wrong before it changes anything.
 - **Always use `--quick` first:** a small image takes a few seconds. A full clip takes about 2 hours on a Mac M4, because jelly and physics need real light calculation.
 - **Describe, don't give numbers:** say "chubbier" or "rounder fins". Claude turns that into spec values.
+- **Compare from the same camera:** `toy.py match --ref <picture>` finds the camera the picture was taken from in about 2 seconds and scores how well the toy's outline overlaps it (1.0 = identical). Comparing from a camera picked by eye cost us many rounds on the cat. The picture needs a plain background or transparency.
 - **To learn what each value does:** see `references/spec-format.md`
 - **If something goes wrong:** see `references/troubleshooting.md`. Every problem we hit has its fix there.
 - **Labels are in Thai:** the buttons on the web page and the labels in the story clip are written in Thai. Ask Claude to change them to your language (they are in `assets/viewer.html` and `scripts/toy.py`).
@@ -113,7 +115,7 @@ Export this toy as GLB so I can use it in [Unity / Roblox / my website]
 | File | What it does |
 |---|---|
 | `SKILL.md` | The guide Claude reads: steps, checklist, agent roles |
-| `scripts/toy.py` | The main command: build, still, story, clip, web, compare |
+| `scripts/toy.py` | The main command: build, still, story, clip, web, compare, match |
 | `scripts/blender/*.py` | The workers inside Blender: shaping, rendering, swimming, physics, export |
 | `scripts/gpu/*.py` | Image-to-3D with Hunyuan3D, for a machine with an NVIDIA GPU (mode 2) |
 | `assets/viewer.html` | Template for the 3D web page (three.js) |
@@ -149,6 +151,7 @@ This skill collects and builds on the work of several people. Thank you all.
 | [nanocle/Charakuru](https://github.com/nanocle/Charakuru) | Stopping for a check at each step, and the idea of sculpting head and body separately (tried, not used) |
 | [grapeot/image-to-figure-skill](https://github.com/grapeot/image-to-figure-skill) | The step structure: turnaround → check the picture → sculpt → compare |
 | [Hunyuan3D-2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) by Tencent | The image-to-3D model that runs locally (download it yourself under its own license) |
+| [EL4CTEO/rust-blender-mcp](https://github.com/EL4CTEO/rust-blender-mcp) | The idea of laying the model's outline over the photo and keeping one Blender open for many fast looks; `match` does this in plain Blender, so nothing extra to install |
 | Blender, three.js | The tools for sculpting, rendering and the 3D web page |
 
 All code in this repo was written new; none was copied from the projects above.

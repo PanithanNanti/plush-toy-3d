@@ -9,6 +9,8 @@ Every row happened while building this skill. Find the symptom, check the cause,
 | Thin blade-like fins with sharp edges | thickness too small, plain ellipse section | thickness about a third of the width, `section` 2.7, `tip_round` 0.72 |
 | Square-cut part tips | the tube is capped flat | `tip_round` < 1 rounds the last stretch |
 | Colours pale, pastel or salmon instead of the picture's orange | the studio is overexposed and the tone mapper bleaches highlights toward white | lower `stage.exposure` (default -1.5, the cat needs -1.9) and `material.sheen`; sample hex colours from the picture |
+| The toy never looks like the picture however the shape is changed | it is being compared from another camera: the angle was picked by eye, and the camera height cannot be set with `--angle` | `toy.py match --ref`, then `compare --matched` / `still --matched`: the cat's by-eye angle (30) overlapped the picture 0.79, the matched camera (44, lower) 0.95 |
+| `match: could not separate the subject from the background` | the picture's background is not plain (a checkerboard, a scene) | use a transparent PNG or a version on a plain background |
 | A face looks wrong but you cannot say why | judging one render alone | `toy.py compare --ref`: the side-by-side and the face close-up make each difference nameable |
 | Eyes look metallic grey | they mirror the grey backdrop | eye specular 0.35, coat 0.5 (build default) |
 | Smile sticks out past the nose | `pitch_deg` too high | lower it (more negative) until the corners sit inside the outline at `--angle 0` and `--angle 60` |

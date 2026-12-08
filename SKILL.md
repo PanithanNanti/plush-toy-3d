@@ -12,7 +12,8 @@ python3 scripts/toy.py build  specs/<toy>.json             # toys/<toy>/toy.blen
 python3 scripts/toy.py still  specs/<toy>.json --variant plush|jelly|chrome|wire [--angle 20] [--quick]
 python3 scripts/toy.py story  specs/<toy>.json [--quick]   # 4 segments + toys/<toy>/<toy>_story.mp4
 python3 scripts/toy.py web    specs/<toy>.json             # toys/<toy>/<toy>.html (one file, playable)
-python3 scripts/toy.py compare specs/<toy>.json --ref pic.png [--angle 0] [--quick]   # reference | render sheet, body + face
+python3 scripts/toy.py match   specs/<toy>.json --ref pic.png [--angle 40 --span 60]   # the picture's camera + outline overlap (about 2 s)
+python3 scripts/toy.py compare specs/<toy>.json --ref pic.png [--matched | --angle 0] [--quick]   # reference | render sheet, body + face
 ```
 
 Needs Blender 5.2+ (found on PATH, in /Applications, or `BLENDER_EXE`); `story` also needs ffmpeg, and Pillow for its labels. `toy.py` prints one JSON line per step: read it, it carries the numbers you report.
@@ -27,7 +28,7 @@ Needs Blender 5.2+ (found on PATH, in /Applications, or `BLENDER_EXE`); `story` 
    Face points to +X, up is +Z, about 1.5-2 m in its longest size. From a reference picture: list what you see (proportions, every part, each colour region, the face) before writing numbers, and take colours from the picture as hex. Done when every part and colour region the user named or the picture shows has a line in the spec.
 2. **Look loop.** `build`, then `still --quick`, then open the PNG and look at it yourself. Name what is wrong before changing numbers; change the spec, never the scripts, for shape and colour. Repeat until all of these hold in the image:
    - silhouette reads as the animal at a glance; parts are chunky and rounded (plush, not real-animal thin)
-   - with a reference picture: run `compare` and look at the sheet (whole toy and face close-up). Fix one group per round, in this order: camera and pose (`stage.yaw_deg`, `head` turn/tilt) -> silhouette -> colours (sample the picture's pixels for hex, never guess) -> face -> fur and material. Name each difference before changing numbers; stop when none is left that a viewer would notice
+   - with a reference picture: run `compare --matched` and look at the sheet (whole toy, face close-up, and the toy's outline on the picture with a difference map). `--matched` first runs `match`: it finds the orbit angle and camera height where the toy's silhouette overlaps the picture's best, so both are seen from the same camera, and prints `iou` (1.0 = same outline) with `picture_only_pct` and `toy_only_pct`. Report `iou` each round; in the difference map red is where the picture is bigger, blue where the toy is. `match` needs a picture with a plain background or transparency, and scores the outline only: face, pattern and colour are still judged by eye. Run `match` again after a shape change (delete `match.json` or call it directly). Fix one group per round, in this order: camera and pose (`stage.yaw_deg`, `head` turn/tilt) -> silhouette -> colours (sample the picture's pixels for hex, never guess) -> face -> fur and material. Name each difference before changing numbers; stop when none is left that a viewer would notice
    - colours look pastel or salmon instead of the picture's: the scene is overexposed, lower `stage.exposure` (default -1.5) before touching the colours
    - eyes sit on the surface, both visible from the 3/4 view; the smile stays inside the head's outline
    - belly colour line is clean, follows the body, tail stays main colour
