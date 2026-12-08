@@ -1,146 +1,154 @@
-# plush-toy-3d: ปั้นตุ๊กตา 3D ด้วย Claude Code
+# plush-toy-3d: make 3D plush toys with Claude Code
 
-Skill นี้ทำให้ Claude Code ปั้นตุ๊กตาสัตว์ 3D ได้จากคำสั่งภาษาคน ไม่ต้องเปิด Blender เอง ไม่ต้องรู้ 3D และไม่ต้องคำนวณอะไร
+**English** | [ภาษาไทย](README.th.md)
 
-ผลงานที่ได้จากสัตว์ 1 ตัว:
+<p align="center"><img src="docs/shark.png" width="300" alt="Pink plush shark"> <img src="docs/cat.png" width="300" alt="Orange plush cat"></p>
 
-- ภาพนิ่ง 2 แบบ: ผ้านุ่ม (Plush) และวุ้นใส (Jelly)
-- คลิปแนวตั้ง 9:16 เล่าเรื่อง 4 ขั้น: โครงลวด → ผ้า → วุ้น → ฟิสิกส์เด้งดึ๋ง พร้อมป้ายบทบาท agent
-- หน้าเว็บ 3D ที่กดเล่นได้: หมุนดู สลับวัสดุ สั่งว่าย ปล่อยตก และแตะเพื่อบีบ
+This skill lets Claude Code build a 3D stuffed-animal toy from a plain-language request. You don't open Blender yourself, you don't need to know 3D, and you don't calculate anything.
 
-## ติดตั้ง (ครั้งเดียว)
+What you get from one animal:
 
-1. ติดตั้ง [Claude Code](https://claude.com/claude-code)
-2. วาง skill ไว้ที่ `~/.claude/skills/plush-toy-3d` (Windows: `%USERPROFILE%\.claude\skills\plush-toy-3d`) ด้วยวิธีใดวิธีหนึ่ง:
+- Two still images: soft fabric (Plush) and clear jelly (Jelly)
+- A vertical 9:16 story clip in 4 stages: wireframe → fabric → jelly → bouncy physics, with agent-role tags
+- A playable 3D web page: rotate it, switch materials, make it swim, drop it, and tap it to squish
+
+Both pictures above were made with this skill. The shark is built from basic shapes; the cat was sculpted by a local AI model from one picture.
+
+## Install (once)
+
+1. Install [Claude Code](https://claude.com/claude-code)
+2. Put the skill in `~/.claude/skills/plush-toy-3d` (Windows: `%USERPROFILE%\.claude\skills\plush-toy-3d`), either way:
    - `git clone https://github.com/PanithanNanti/plush-toy-3d ~/.claude/skills/plush-toy-3d`
-   - หรือกด Code → Download ZIP แล้วแตกไฟล์ไปไว้ที่โฟลเดอร์นั้น
-3. เปิด Claude Code แล้วพิมพ์คำสั่งนี้ให้มันเตรียมเครื่องให้:
+   - or click Code → Download ZIP and unpack it into that folder
+3. Open Claude Code and paste this, so it prepares your machine:
 
 ```
-เช็กว่าเครื่องนี้พร้อมใช้ skill plush-toy-3d ไหม: ต้องมี Blender 5.2 ขึ้นไป, ffmpeg และ Python Pillow
-อันไหนยังไม่มี ให้บอกวิธีติดตั้งและขออนุญาตก่อนติดตั้ง
+Check whether this machine is ready for the plush-toy-3d skill: it needs Blender 5.2 or newer, ffmpeg and Python Pillow.
+For anything missing, tell me how to install it and ask before installing.
 ```
 
-## Prompt สำเร็จรูป
+## Ready-made prompts
 
-คัดลอกไปวางใน Claude Code ได้เลย แก้เฉพาะคำในวงเล็บเหลี่ยม
+Copy these into Claude Code. Change only the words in square brackets.
 
-**1. ลองตัวอย่างก่อน (ฉลาม)**
-
-```
-ใช้ skill plush-toy-3d สร้างฉลามจาก specs/shark.json แล้วเรนเดอร์ภาพผ้านุ่มกับวุ้นใส
-เปิดภาพดูเองก่อนส่งให้ฉัน
-```
-
-**2. สร้างสัตว์ตัวใหม่**
+**1. Try the example first (shark)**
 
 ```
-ใช้ skill plush-toy-3d ทำตุ๊กตา[แมวน้ำ] สี[เทาอ่อน] ท้อง[ขาว]
-มี[ครีบหน้า 2 ข้าง และหางแบน 2 แฉก] ตาโตกลม แก้มชมพู ยิ้มกว้าง
-ให้หน้าตาอ้วนกลมน่ากอดแบบตุ๊กตาผ้า
-วนรอบ: เรนเดอร์ --quick แล้วเปิดดูภาพเอง บอกว่าเห็นอะไรผิดก่อนแก้ ทำจนผ่าน checklist ใน skill
-แล้วค่อยเรนเดอร์ภาพจริงทั้งผ้าและวุ้น
+Use the plush-toy-3d skill to build the shark from specs/shark.json, then render it as plush and as jelly.
+Open the images and look at them yourself before sending them to me.
 ```
 
-**2.1 ปั้นตามรูป (แนบรูปตุ๊กตาหรือสัตว์ที่ชอบ)**
+**2. Make a new animal**
 
 ```
-ใช้ skill plush-toy-3d ปั้นตุ๊กตาตามรูปที่แนบ
-เริ่มจากบอกสิ่งที่เห็นในรูปก่อน: สัดส่วน อวัยวะทุกส่วน สีแต่ละบริเวณ หน้าตา
-แล้วเขียน spec ใหม่โดยใช้ specs/cat.json เป็นแบบ (ถ้าเป็นสัตว์นั่ง) หรือ shark.json (ถ้าเป็นสัตว์ว่ายน้ำ)
-ดูดสีจากพิกเซลของรูปจริง ไม่ต้องเดา
-วนรอบ: toy.py compare --ref <รูป> --quick แล้วเปิดดูภาพเทียบ (ทั้งตัว + หน้าซูม)
-แก้ทีละกลุ่ม: ท่าทาง/มุม -> รูปทรง -> สี -> หน้า -> เนื้อผ้า จนไม่เหลือจุดที่คนดูสังเกตเห็น
+Use the plush-toy-3d skill to make a plush [seal], [light grey] with a [white] belly.
+It has [2 front flippers and a flat two-lobed tail], big round eyes, pink cheeks and a wide smile.
+Make it chubby, round and huggable like a fabric toy.
+Loop: render with --quick, open the image yourself, say what looks wrong before you change anything, and repeat until it passes the checklist in the skill.
+Then render the final plush and jelly images.
 ```
 
-**3. แก้ทีละจุด**
+**2.1 Sculpt from a picture (attach a picture of a toy or animal you like)**
 
 ```
-[ครีบหลังเล็กลงราว 20%] / [ตาใหญ่ขึ้นนิดนึง] / [เปลี่ยนเป็นสีพาสเทลเขียวมิ้นต์]
-/ [หางส่ายช้าลง] / [ให้นุ่มเด้งกว่านี้]
-แก้ที่ spec อย่างเดียว แล้วเรนเดอร์ --quick ให้ดูเทียบกับรอบก่อน
+Use the plush-toy-3d skill to make a toy that matches the attached picture.
+Start by listing what you see: proportions, every body part, the colour of each region, the face.
+Then write a new spec based on specs/cat.json (for a sitting animal) or shark.json (for a swimming one).
+Sample colours from the picture's pixels; do not guess.
+Loop: toy.py compare --ref <picture> --quick, then open the comparison sheet (whole body + face close-up).
+Fix one group at a time: pose/angle -> shape -> colour -> face -> fabric, until nothing is left that a viewer would notice.
 ```
 
-**4. คลิปเล่าเรื่อง**
+**3. Change one thing at a time**
 
 ```
-ทำคลิป story ของ[แมวน้ำ] ลอง --quick ก่อน ดึงภาพจากแต่ละช่วงมาให้ดู
-ถ้าโอเคค่อยรันตัวเต็มเบื้องหลัง เสร็จแล้วบอกที่อยู่ไฟล์ MP4
+[Make the dorsal fin about 20% smaller] / [Make the eyes a little bigger] / [Change it to pastel mint green]
+/ [Wag the tail more slowly] / [Make it softer and bouncier]
+Change only the spec, then render with --quick so I can compare it with the last round.
 ```
 
-**5. หน้าเว็บเล่นได้**
+**4. Story clip**
 
 ```
-ทำหน้าเว็บของ[แมวน้ำ] ด้วย toy.py web ทดสอบเปิดในเบราว์เซอร์ว่าไม่มี error
-แล้วเผยแพร่ให้ฉันได้ลิงก์ไปแชร์
+Make the story clip of the [seal]. Try --quick first and show me a frame from each stage.
+If it looks right, run the full version in the background and tell me where the MP4 is when it's done.
 ```
 
-**6. ให้ฝูง agent ทำพร้อมกัน (แบบในคลิปไวรัล)**
+**5. Playable web page**
 
 ```
-ใช้ skill plush-toy-3d ทำ[ม้าน้ำ] โดยแบ่งงานให้ subagent ตามตารางบทบาทใน skill:
-Shape ปั้นรูปทรง, Skin ทำสีและหน้า, Physics ตั้งค่าเด้ง, Audit ตรวจภาพจาก 3 มุม
-ให้ Audit เป็นคนตัดสินว่าผ่านหรือยัง แล้วรวมผลเป็นภาพ คลิป และเว็บ
+Make the web page for the [seal] with toy.py web. Open it in a browser and check there are no errors,
+then publish it so I get a link to share.
 ```
 
-**7. ต่อยอด**
+**6. Let a team of agents work at once**
 
 ```
-เพิ่ม[หู 2 ข้าง]ให้[กระต่าย] โดยเพิ่ม part ใหม่ใน spec ([flat "x", mirror true])
+Use the plush-toy-3d skill to make a [seahorse], splitting the work between subagents by the role table in the skill:
+Shape builds the form, Skin does the colours and face, Physics sets the bounce, Audit checks images from 3 angles.
+Audit decides whether it passes. Then combine the results into images, a clip and a web page.
+```
+
+**7. Go further**
+
+```
+Add [2 ears] to the [rabbit] by adding a new part to the spec ([flat "x", mirror true])
 ```
 
 ```
-export ตุ๊กตานี้เป็น GLB เอาไปใช้ใน[Unity / Roblox / เว็บของฉัน]
+Export this toy as GLB so I can use it in [Unity / Roblox / my website]
 ```
 
-## เคล็ดลับ
+## Tips
 
-- **รอบแรกไม่สวยเป็นเรื่องปกติ:** ฉลามตัวอย่างผ่านการแก้มา 6 รอบ ให้ Claude เปิดภาพดูเองทุกรอบแล้วบอกจุดผิดก่อนแก้
-- **ใช้ `--quick` ก่อนเสมอ:** ภาพเล็กใช้เวลาไม่กี่วินาที ส่วนคลิปเต็มใช้ราว 2 ชั่วโมงบน Mac M4 เพราะวุ้นกับฟิสิกส์ต้องคำนวณแสงจริง
-- **สั่งด้วยคำบรรยาย ไม่ต้องใช้ตัวเลข:** เช่น "อ้วนขึ้น" "ครีบมนกว่านี้" Claude จะไปแปลงเป็นค่าใน spec เอง
-- **ถ้าอยากรู้ว่าแต่ละค่าทำอะไร:** ดู `references/spec-format.md`
-- **ถ้าเจอปัญหา:** ดู `references/troubleshooting.md` ปัญหาทุกข้อที่เคยเจอมีวิธีแก้อยู่ในนั้น
+- **A rough first round is normal:** the example shark went through 6 rounds of fixes. Have Claude open the image itself every round and name what is wrong before it changes anything.
+- **Always use `--quick` first:** a small image takes a few seconds. A full clip takes about 2 hours on a Mac M4, because jelly and physics need real light calculation.
+- **Describe, don't give numbers:** say "chubbier" or "rounder fins". Claude turns that into spec values.
+- **To learn what each value does:** see `references/spec-format.md`
+- **If something goes wrong:** see `references/troubleshooting.md`. Every problem we hit has its fix there.
+- **Labels are in Thai:** the buttons on the web page and the labels in the story clip are written in Thai. Ask Claude to change them to your language (they are in `assets/viewer.html` and `scripts/toy.py`).
 
-## ในแพ็กมีอะไร
+## What's in the pack
 
-| ไฟล์ | หน้าที่ |
+| File | What it does |
 |---|---|
-| `SKILL.md` | คู่มือที่ Claude อ่าน: ขั้นตอน, checklist, บทบาท agent |
-| `scripts/toy.py` | คำสั่งหลัก: build, still, story, clip, web |
-| `scripts/blender/*.py` | ตัวทำงานใน Blender: ขึ้นรูป, เรนเดอร์, ว่าย, ฟิสิกส์, export |
-| `assets/viewer.html` | แม่แบบหน้าเว็บ 3D (three.js) |
-| `specs/shark.json`, `specs/whale.json`, `specs/cat.json` | ตัวอย่างสัตว์ 3 ตัว: ปลาว่ายน้ำ, วาฬ, แมวนั่ง (มีลายและหนวด) |
-| `references/` | ความหมายของทุกค่าใน spec และวิธีแก้ปัญหา |
+| `SKILL.md` | The guide Claude reads: steps, checklist, agent roles |
+| `scripts/toy.py` | The main command: build, still, story, clip, web, compare |
+| `scripts/blender/*.py` | The workers inside Blender: shaping, rendering, swimming, physics, export |
+| `scripts/gpu/*.py` | Image-to-3D with Hunyuan3D, for a machine with an NVIDIA GPU (mode 2) |
+| `assets/viewer.html` | Template for the 3D web page (three.js) |
+| `specs/shark.json`, `specs/whale.json`, `specs/cat.json` | 3 example animals: a swimming fish, a whale, and a sitting cat (with stripes and whiskers) |
+| `references/` | What every spec value means, and how to fix problems |
 
-สัญญาอนุญาต: MIT ใช้ แก้ และแจกต่อได้
+License: MIT. Use it, change it and share it.
 
-## แบบที่ 2: ปั้นให้เหมือนรูปเป๊ะ ด้วย AI ปั้น 3D บนเครื่องเราเอง
+## Mode 2: match a picture closely, with image-to-3D AI on your own machine
 
-ใช้เมื่อตัวละครหน้าตาซับซ้อน (แมว หมา ตัวการ์ตูน) และอยากให้เหมือนรูปต้นฉบับ ต้องมีเครื่องที่มีการ์ดจอ NVIDIA หน่วยความจำราว 8 GB ขึ้นไป (ตอนปั้นใช้จริงราว 7.6 GB ตัวละ 1.5 นาที) ไม่เสียค่าใช้งาน
+Use this when the character has a complex face (a cat, a dog, a cartoon character) and you want it to look like the original picture. You need a machine with an NVIDIA GPU with about 8 GB of memory or more (sculpting used about 7.6 GB and 1.5 minutes per toy in our runs). There is no usage fee.
 
-ขั้นตอนที่ Claude ทำให้ (พิมพ์สั่งว่า "ปั้นตามรูปนี้ด้วย AI mesh"):
-1. ลบหนวดและเส้นบางๆ ออกจากรูปก่อน ไม่อย่างนั้น AI จะปั้นเป็นสันนูน
-2. ปั้นทรงด้วย Hunyuan3D-2.1 จากรูปเดียว (`scripts/gpu/gen21.py`) 2–3 แบบ แล้วเลือกตัวที่ดีที่สุด
-3. เรนเดอร์ดินปั้นของโมเดล 4 ด้าน (`scripts/blender/ortho_views.py`) ให้ AI ระบายสีตามต้นฉบับโดยห้ามแตะเส้นขอบ แล้วฉายสีกลับ (`mesh.project`) สีจะตรงกับรูปทรงพอดี
-4. ใส่หนวดเป็นเส้น 3 มิติ (`sticks`) และฟิสิกส์หาง (`scripts/blender/tail_chain.py` + `tail_chain` ใน spec)
-5. ให้ทีมผู้ตรวจ (ความเหมือน กายวิภาค ฟิสิกส์ สี) ดูภาพก่อนบอกว่าเสร็จทุกครั้ง
+What Claude does for you (type "sculpt this picture with the AI mesh"):
+1. Removes whiskers and other thin lines from the picture first. Otherwise the AI sculpts them as raised ridges.
+2. Sculpts the shape with Hunyuan3D-2.1 from the single picture (`scripts/gpu/gen21.py`), 2–3 variants, and picks the best one.
+3. Renders the model as plain clay from 4 sides (`scripts/blender/ortho_views.py`), has an image AI paint those renders to match the original without touching the outlines, then projects the colours back (`mesh.project`). The colours then line up with the shape.
+4. Adds whiskers as 3D strands (`sticks`) and tail physics (`scripts/blender/tail_chain.py` + `tail_chain` in the spec).
+5. Has a team of reviewers (likeness, anatomy, physics, colour) look at the images every time before saying it is done.
 
-`specs/cat_ai_example.json` คือ spec ของแมวส้มในภาพตัวอย่าง ให้ดูเป็นแบบของค่าต่างๆ ไฟล์ `shape.glb` และรูประบายสี 4 ด้านที่มันอ้างถึงไม่ได้แนบมา ต้องสร้างเองจากรูปของคุณตามขั้นที่ 2–3
+`specs/cat_ai_example.json` is the spec of the orange cat in the picture above. Read it as a model for the values. The `shape.glb` and the 4 painted views it points to are not included; make your own from your picture with steps 2–3.
 
-รายละเอียดค่าต่างๆ อยู่ใน `references/spec-format.md` และปัญหาที่เคยเจอพร้อมวิธีแก้อยู่ใน `references/troubleshooting.md`
+The values are explained in `references/spec-format.md`, and the problems we met with their fixes are in `references/troubleshooting.md`.
 
-## ที่มาและเครดิต
+## Sources and credits
 
-skill นี้รวบรวมและต่อยอดจากงานของหลายคน ขอบคุณทุกท่าน
+This skill collects and builds on the work of several people. Thank you all.
 
-| ที่มา | สิ่งที่ได้ |
+| Source | What it gave |
 |---|---|
-| คลิป "ปล่อยฝูง Agent ปั้นน้องฉลามเยลลี่" ของ HiSodium | แรงบันดาลใจ และแนวคิดให้ agent หลายตัวช่วยกันปั้น |
-| [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) | ชุด skill พื้นฐานสำหรับสั่ง Blender (ติดตั้งแยก ใช้คู่กันได้) |
-| [gokayfem/image-to-sculpt](https://github.com/gokayfem/image-to-sculpt) | หลักคิด "รูปต้นแบบเป็นตัวกำหนด" และการวัดผลเทียบกับรูป |
-| [nanocle/Charakuru](https://github.com/nanocle/Charakuru) | การหยุดให้ตรวจทีละขั้น และแนวคิดแยกปั้นหัวกับตัว (ลองแล้วไม่ได้ใช้) |
-| [grapeot/image-to-figure-skill](https://github.com/grapeot/image-to-figure-skill) | โครงขั้นตอน turnaround → ตรวจรูป → ปั้น → เทียบ |
-| [Hunyuan3D-2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) ของ Tencent | โมเดลปั้น 3D จากรูป ที่รันในเครื่อง (ต้องโหลดเองตามสัญญาอนุญาตของเขา) |
-| Blender, three.js | เครื่องมือปั้น เรนเดอร์ และหน้าเว็บ 3D |
+| The clip "ปล่อยฝูง Agent ปั้นน้องฉลามเยลลี่" (a swarm of agents builds a jelly shark) by HiSodium | The inspiration, and the idea of several agents building together |
+| [EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills) | Base skills for driving Blender (installed separately; works alongside this one) |
+| [gokayfem/image-to-sculpt](https://github.com/gokayfem/image-to-sculpt) | The principle that the reference picture decides, and measuring results against it |
+| [nanocle/Charakuru](https://github.com/nanocle/Charakuru) | Stopping for a check at each step, and the idea of sculpting head and body separately (tried, not used) |
+| [grapeot/image-to-figure-skill](https://github.com/grapeot/image-to-figure-skill) | The step structure: turnaround → check the picture → sculpt → compare |
+| [Hunyuan3D-2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) by Tencent | The image-to-3D model that runs locally (download it yourself under its own license) |
+| Blender, three.js | The tools for sculpting, rendering and the 3D web page |
 
-โค้ดใน repo นี้เขียนขึ้นใหม่ทั้งหมด ไม่ได้คัดลอกโค้ดจากโปรเจกต์ข้างต้น
+All code in this repo was written new; none was copied from the projects above.
