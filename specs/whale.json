@@ -1,0 +1,31 @@
+{
+  "name": "Whale",
+  "name_th": "วาฬ",
+  "body": {
+    "nose_x": 0.78,
+    "length": 1.50,
+    "t":        [0,     0.12,  0.25,  0.40,  0.55,  0.70,  0.84,  0.94,  1.0],
+    "height":   [0.30,  0.34,  0.36,  0.35,  0.31,  0.24,  0.15,  0.09,  0.07],
+    "width":    [0.30,  0.35,  0.37,  0.36,  0.31,  0.22,  0.13,  0.08,  0.06],
+    "center_z": [-0.02, 0.0,   0.01,  0.02,  0.03,  0.05,  0.08,  0.10,  0.11],
+    "snout": 0.18
+  },
+  "parts": [
+    {"name": "Dorsal",  "base": [-0.30, 0, 0.24],     "tip": [-0.42, 0, 0.36],    "width": [0.18, 0.07], "thickness": [0.08, 0.04],  "flat": "y", "sweep": [-0.04, 0, 0]},
+    {"name": "Flipper", "base": [0.25, 0.24, -0.14],  "tip": [0.02, 0.58, -0.32], "width": [0.26, 0.12], "thickness": [0.10, 0.05],  "flat": "z", "sweep": [-0.05, 0, 0.03], "mirror": true},
+    {"name": "Fluke",   "base": [-0.66, 0.02, 0.11],  "tip": [-0.94, 0.40, 0.16], "width": [0.22, 0.12], "thickness": [0.09, 0.045], "flat": "z", "sweep": [-0.10, 0, 0],    "mirror": true}
+  ],
+  "eyes":   {"origin": [0.42, 0, -0.02], "dir": [0.30, 1, 0.05], "radius": 0.055, "flatten": 0.72, "sink": 0.012},
+  "smile":  {"origin": [0.50, 0, -0.04], "spread_deg": 52, "pitch_deg": -22, "lift_deg": 16, "thickness": 0.006},
+  "side_lines": [],
+  "cheeks": {"origin": [0.42, 0, -0.06], "dir": [0.35, 1, -0.25]},
+  "belly":  {"offset": -0.06, "chin_start_x": 0.45, "chin_drop": 0.0, "tail_x": -0.55},
+  "colors": {
+    "main": "#3F74E0", "belly": "#EEF2F7", "blush": "#F7A1B5", "sheen": "#E6F0FF",
+    "line": "#15192A", "side_line": "#3E64B8", "eye": "#0D0D10",
+    "jelly_main": "#7FAAFF", "jelly_belly": "#EEF4FF", "jelly_tint": "#9CC4FF"
+  },
+  "stage": {"hover": 0.25, "backdrop": "#F4F4F6"},
+  "wag": {"pivot_x": 0.15, "angle_deg": 22, "period_s": 2.2, "axis": "vertical"},
+  "physics": {"drop_height": 0.4, "squish": 0.6}
+}

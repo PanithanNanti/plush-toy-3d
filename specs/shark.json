@@ -1,0 +1,36 @@
+{
+  "name": "Shark",
+  "name_th": "ฉลาม",
+  "body": {
+    "nose_x": 0.82,
+    "length": 1.45,
+    "t":        [0,     0.12,   0.22, 0.35,  0.50, 0.65,  0.80,  0.92, 1.0],
+    "height":   [0.23,  0.275,  0.32, 0.335, 0.31, 0.245, 0.165, 0.11, 0.085],
+    "width":    [0.23,  0.28,   0.32, 0.33,  0.30, 0.22,  0.14,  0.09, 0.065],
+    "center_z": [-0.03, -0.015, 0.0,  0.01,  0.02, 0.04,  0.07,  0.10, 0.12],
+    "snout": 0.14
+  },
+  "parts": [
+    {"name": "Dorsal",  "base": [0.08, 0, 0.22],   "tip": [-0.10, 0, 0.64],  "width": [0.44, 0.10], "thickness": [0.13, 0.05],  "flat": "y", "sweep": [-0.08, 0, 0]},
+    {"name": "Dorsal2", "base": [-0.38, 0, 0.15],  "tip": [-0.47, 0, 0.30],  "width": [0.14, 0.05], "thickness": [0.07, 0.035], "flat": "y", "sweep": [-0.03, 0, 0]},
+    {"name": "TailUp",  "base": [-0.56, 0, 0.13],  "tip": [-0.96, 0, 0.56],  "width": [0.30, 0.10], "thickness": [0.12, 0.05],  "flat": "y", "sweep": [-0.06, 0, -0.02]},
+    {"name": "TailLow", "base": [-0.56, 0, 0.10],  "tip": [-0.80, 0, -0.16], "width": [0.22, 0.09], "thickness": [0.10, 0.045], "flat": "y", "sweep": [-0.03, 0, 0]},
+    {"name": "Pec",     "base": [0.28, 0.20, -0.12],  "tip": [0.07, 0.50, -0.31],  "width": [0.30, 0.11], "thickness": [0.11, 0.05], "flat": "z", "sweep": [-0.06, 0, 0.03], "mirror": true},
+    {"name": "Pelvic",  "base": [-0.17, 0.09, -0.15], "tip": [-0.27, 0.20, -0.27], "width": [0.14, 0.06], "thickness": [0.07, 0.04], "flat": "z", "sweep": [-0.02, 0, 0],    "mirror": true}
+  ],
+  "eyes":   {"origin": [0.50, 0, 0.03], "dir": [0.33, 1, 0.32], "radius": 0.062, "flatten": 0.72, "sink": 0.012},
+  "smile":  {"origin": [0.55, 0, -0.02], "spread_deg": 40, "pitch_deg": -34, "lift_deg": 12, "thickness": 0.0055},
+  "side_lines": [
+    {"x": [0.35, 0.31, 0.27], "z_range": [-0.30, 0.18], "origin_z": -0.01, "bow": 0.018, "thickness": 0.0035}
+  ],
+  "cheeks": {"origin": [0.50, 0, 0.0], "dir": [0.50, 1, 0.0]},
+  "belly":  {"offset": -0.005, "chin_start_x": 0.55, "chin_drop": 0.07, "tail_x": -0.48},
+  "colors": {
+    "main": "#E2657E", "belly": "#EFECEB", "blush": "#F65981", "sheen": "#FFEAEF",
+    "line": "#1D1216", "side_line": "#AD596C", "eye": "#0D0D10",
+    "jelly_main": "#F995AD", "jelly_belly": "#FDEFF1", "jelly_tint": "#FFA0BC"
+  },
+  "stage": {"hover": 0.25, "backdrop": "#F4F4F6"},
+  "wag": {"pivot_x": 0.25, "angle_deg": 28, "period_s": 1.6},
+  "physics": {"drop_height": 0.45, "squish": 0.5}
+}

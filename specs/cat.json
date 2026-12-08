@@ -1,0 +1,66 @@
+{
+  "name": "Cat",
+  "name_th": "แมวส้ม",
+  "motion_label": "โยกตัว",
+  "face_center": [0.30, 0, 1.0],
+  "head": {"pivot": [0.06, 0, 0.78], "yaw_deg": -18, "pitch_deg": 10},
+  "blobs": [
+    {"name": "Torso",    "center": [-0.02, 0, 0.40],   "radii": [0.33, 0.34, 0.40]},
+    {"name": "Seat",     "center": [-0.04, 0, 0.20],   "radii": [0.36, 0.38, 0.22]},
+    {"name": "Chest",    "center": [0.14, 0, 0.50],    "radii": [0.22, 0.26, 0.30]},
+    {"name": "Head",     "center": [0.08, 0, 1.02],    "radii": [0.37, 0.46, 0.36], "group": "head"},
+    {"name": "Cheek",    "center": [0.20, 0.22, 0.90], "radii": [0.20, 0.20, 0.15], "mirror": true, "group": "head"},
+    {"name": "Chin",     "center": [0.30, 0, 0.86],    "radii": [0.14, 0.16, 0.09], "group": "head"},
+    {"name": "Nose",     "center": [0.446, 0, 0.982],  "radii": [0.012, 0.028, 0.018], "group": "head"},
+    {"name": "Haunch",   "center": [-0.06, 0.24, 0.20],"radii": [0.27, 0.15, 0.20], "mirror": true},
+    {"name": "FrontPaw", "center": [0.34, 0.15, 0.06], "radii": [0.12, 0.09, 0.065], "mirror": true},
+    {"name": "HindPaw",  "center": [0.16, 0.30, 0.05], "radii": [0.12, 0.08, 0.05], "mirror": true}
+  ],
+  "parts": [
+    {"name": "Ear", "base": [0.04, 0.22, 1.22], "tip": [-0.01, 0.37, 1.58], "width": [0.34, 0.05], "thickness": [0.10, 0.035], "flat": "x", "tip_round": 0.8, "section": 2.4, "mirror": true, "group": "head"},
+    {"name": "FrontLeg", "base": [0.20, 0.14, 0.45], "tip": [0.33, 0.15, 0.08], "width": [0.16, 0.15], "thickness": [0.17, 0.15], "flat": "y", "tip_round": 0.9, "section": 2.0, "mirror": true},
+    {"name": "Tail", "path": [[-0.34, -0.05, 0.12], [-0.50, -0.18, 0.14], [-0.62, -0.32, 0.30], [-0.58, -0.40, 0.52], [-0.46, -0.38, 0.68], [-0.36, -0.30, 0.74]],
+     "width": [0.14, 0.11], "thickness": [0.14, 0.11], "flat": "z", "tip_round": 0.85, "section": 2.0}
+  ],
+  "arcs": [
+    {"origin": [0.08, 0, 1.0], "yaw_deg": 24,  "pitch_deg": 5,     "spread_deg": 9.5, "lift_deg": -6,  "thickness": 0.011, "mirror": true},
+    {"origin": [0.08, 0, 1.0], "yaw_deg": 0,   "pitch_deg": -12.5, "spread_deg": 2.6, "vertical": true, "thickness": 0.0055},
+    {"origin": [0.08, 0, 1.0], "yaw_deg": 7.0, "pitch_deg": -15.8, "spread_deg": 7.0, "lift_deg": 5.0, "thickness": 0.0055, "mirror": true}
+  ],
+  "sticks": [
+    {"origin": [0.15, 0, 0.92], "yaw_deg": 36, "pitch_deg": -4,  "out": [0.30, 1, 0.14],  "length": 0.32, "thickness": 0.0032},
+    {"origin": [0.15, 0, 0.92], "yaw_deg": 36, "pitch_deg": -8,  "out": [0.30, 1, 0.0],   "length": 0.34, "thickness": 0.0032},
+    {"origin": [0.15, 0, 0.92], "yaw_deg": 35, "pitch_deg": -12, "out": [0.28, 1, -0.14], "length": 0.30, "thickness": 0.0032},
+    {"origin": [0.08, 0, 1.0], "yaw_deg": 24, "pitch_deg": 17, "out": [0.35, 0.45, 1],   "length": 0.14, "thickness": 0.0028},
+    {"origin": [0.05, 0.22, 1.30], "yaw_deg": 0, "pitch_deg": 20, "out": [0.4, 0.15, 1], "length": 0.12, "thickness": 0.003},
+    {"origin": [0.05, 0.24, 1.33], "yaw_deg": 0, "pitch_deg": 25, "out": [0.4, 0.35, 1], "length": 0.10, "thickness": 0.003}
+  ],
+  "paint": [
+    {"type": "stripes", "color": "#B9582A", "center": [-0.12, 0, 0.55], "radii": [0.32, 0.40, 0.36], "dir": [0, 0, 1], "period": 0.12, "width": 0.32},
+    {"type": "stripes", "color": "#B9582A", "center": [-0.06, 0.24, 0.20], "radii": [0.26, 0.17, 0.21], "dir": [1, 0, 0.6], "period": 0.10, "width": 0.3, "mirror": true},
+    {"type": "stripes", "color": "#B9582A", "center": [0.31, 0.145, 0.28], "radii": [0.11, 0.11, 0.18], "dir": [0, 0, 1], "period": 0.08, "width": 0.3, "mirror": true},
+    {"type": "stripes", "color": "#B9582A", "center": [-0.55, -0.32, 0.42], "radii": [0.22, 0.20, 0.40], "dir": [0, 0, 1], "period": 0.10, "width": 0.35},
+    {"type": "stripes", "color": "#C9692F", "center": [0.22, 0.16, 1.22], "radii": [0.24, 0.12, 0.16], "dir": [0, 1, 0.35], "period": 0.065, "width": 0.45, "mirror": true, "group": "head"},
+    {"type": "stripes", "color": "#C9692F", "center": [0.12, 0.36, 0.98], "radii": [0.16, 0.10, 0.10], "dir": [0, 0, 1], "period": 0.05, "width": 0.4, "mirror": true, "group": "head"},
+    {"color": "#F7EFE9", "center": [0.38, 0, 1.19], "radii": [0.12, 0.022, 0.08], "soft": 0.45, "group": "head"},
+    {"color": "#F7EFE9", "center": [0.41, 0, 1.13], "radii": [0.12, 0.038, 0.08], "soft": 0.4, "group": "head"},
+    {"color": "#F7EFE9", "center": [0.43, 0, 1.07], "radii": [0.12, 0.058, 0.08], "soft": 0.35, "group": "head"},
+    {"color": "#F7EFE9", "center": [0.45, 0, 1.01], "radii": [0.12, 0.085, 0.07], "soft": 0.3, "group": "head"},
+    {"color": "#F7EFE9", "center": [0.40, 0, 0.89], "radii": [0.15, 0.17, 0.13], "soft": 0.1, "group": "head"},
+    {"color": "#F7EFE9", "center": [0.28, 0, 0.80], "radii": [0.16, 0.20, 0.14], "soft": 0.12, "group": "head"},
+    {"color": "#F7EFE9", "center": [0.30, 0.04, 0.58], "radii": [0.16, 0.30, 0.34], "soft": 0.12},
+    {"color": "#F7EFE9", "center": [0.34, 0.15, 0.05], "radii": [0.14, 0.11, 0.09], "soft": 0.2, "mirror": true},
+    {"color": "#F7EFE9", "center": [0.17, 0.30, 0.04], "radii": [0.14, 0.10, 0.07], "soft": 0.2, "mirror": true},
+    {"color": "#EB8C7E", "center": [0.12, 0.31, 1.43], "radii": [0.08, 0.08, 0.15], "soft": 0.15, "mirror": true, "group": "head"},
+    {"color": "#DC8378", "center": [0.455, 0, 0.982], "radii": [0.04, 0.036, 0.026], "soft": 0.12, "group": "head"}
+  ],
+  "colors": {
+    "main": "#F39A4A", "blush": "#F7A1A1", "sheen": "#FFE6CF",
+    "line": "#3A281D", "whisker": "#FFF8F0",
+    "jelly_tint": "#FFB37A"
+  },
+  "stage": {"hover": 0.02, "backdrop": "#F4F4F6", "yaw_deg": -10, "exposure": -1.9},
+  "material": {"sheen": 0.15},
+  "wag": {"angle_deg": 0, "period_s": 2.4},
+  "physics": {"drop_height": 0.35, "squish": 0.55}
+}
